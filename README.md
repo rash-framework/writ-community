@@ -102,7 +102,7 @@ podman compose exec writ node apps/server/src/auth/users.ts add admin   # new ad
 
 If `podman compose` hands off to docker-compose and the build fails on "additional contexts", run it with `PODMAN_COMPOSE_PROVIDER=podman-compose` (podman-compose installed) or install the Docker buildx plugin.
 
-Open http://localhost:8543 and sign in as `admin` (the first start prints its password; the `exec` line above replaces it). Without compose:
+Open http://localhost:8543 and sign in as `admin` with the password the first start prints (find it with `podman compose logs writ | grep password`; the `exec` line above replaces it). Without compose:
 
 ```sh
 podman build --build-context compiler=../compiler --build-context styles=../styles -t writ .
