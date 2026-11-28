@@ -157,3 +157,4 @@ next-env.d.ts
 
 # personal agent instructions
 CLAUDE.local.md
+.claude/

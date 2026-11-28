@@ -1,5 +1,8 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.1", notes: [
+    "Nothing changes in the editor: the repository no longer tracks local agent settings (.claude/).",
+  ] },
   { version: "0.1.0", notes: [
     "First public release of Writ Community: an HTML-first WYSIWYG editor for scientific articles, based on RASH.",
     "Write with co-authors live; every change is attributed, and History shows who changed what.",
