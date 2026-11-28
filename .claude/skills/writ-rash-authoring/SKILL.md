@@ -1,0 +1,1 @@
+../../../packages/rash/SKILL.md

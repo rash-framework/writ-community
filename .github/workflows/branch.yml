@@ -1,0 +1,57 @@
+# A release branch is named for its version (x.y.z). Pushing one checks it, then opens its pull request against main.
+# Pull requests (from forks too) get the same typecheck and tests, without the release checks.
+name: CI
+on:
+  push:
+    branches: ["[0-9]*.[0-9]*.[0-9]*"]
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  check: # the status check main requires before a merge
+    runs-on: ubuntu-latest
+    steps:
+      # No third-party actions (`uses:`), so the workflow runs under the strictest organisation Actions policy: plain git and shell.
+      - name: Check out this commit
+        run: |
+          git init -q . && git fetch -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+        env: { GH_TOKEN: "${{ github.token }}" }
+      # shortcut: newest Node 24 from nodejs.org, not checksum-verified; pin a version if builds must be exact.
+      - name: Node 24 and pnpm
+        run: |
+          f=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v24[^ ]*-linux-x64.tar.xz' | head -1)
+          curl -fsSL "https://nodejs.org/dist/latest-v24.x/$f" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/${f%.tar.xz}/bin:$PATH"
+          corepack enable && corepack prepare --activate >/dev/null  # the pnpm version in package.json's packageManager
+      # apps/server and apps/web link ../../../compiler and ../../../styles: separate repos, siblings of this checkout.
+      # shortcut: their main branch, not a pinned commit; pin a ref here if a release must build against exact versions.
+      - name: Sibling repos
+        run: |
+          for r in compiler styles; do git clone --depth 1 "https://github.com/rash-framework/$r.git" "../$r"; done
+          for r in compiler styles; do (cd "../$r" && pnpm install --frozen-lockfile); done
+      - run: pnpm install --frozen-lockfile
+      - name: Version matches the branch, the changelog and a free tag
+        if: github.event_name == 'push'
+        run: |
+          v="$GITHUB_REF_NAME"
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Branch name must be x.y.z"; exit 1; }
+          test "$(node -p "require('./package.json').version")" = "$v" || { echo "package.json version is not $v (run: pnpm release $v)"; exit 1; }
+          test "$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' apps/web/lib/changelog.ts | head -1)" = "$v" || { echo "Newest apps/web/lib/changelog.ts entry is not $v"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" >/dev/null 2>&1 && { echo "Tag v$v already exists"; exit 1; } || true
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: pnpm typecheck
+      - run: pnpm test
+  pr:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      # Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+      - name: Open the pull request if there is none
+        run: |
+          if [ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --base main --state open --json number --jq '.[].number')" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$GITHUB_REF_NAME" --title "v$GITHUB_REF_NAME" --body "Release $GITHUB_REF_NAME. What changed: the top entry of apps/web/lib/changelog.ts. Merging this releases v$GITHUB_REF_NAME."
+          fi
+        env: { GH_TOKEN: "${{ github.token }}" }

@@ -1,0 +1,29 @@
+import Papers from "@/components/Papers";
+import { session } from "@/lib/auth";
+import { myPapers } from "@/lib/papers";
+
+export const dynamic = "force-dynamic";
+
+/** Your papers once signed in, else the sign-in form. */
+export default async function Home({ searchParams }: { searchParams: Promise<{ login?: string }> }) {
+  const { login } = await searchParams;
+  const token = await session();
+  const mine = token ? await myPapers(token) : null;
+  if (token && mine) return <Papers code={token} {...mine} />;
+  const dev = process.env.NODE_ENV === "development";
+  return (
+    <main id="login" className="grid min-h-dvh place-items-center bg-bg px-4 text-ink">
+      <form action="/login" method="post" className="w-full max-w-sm space-y-3">
+        <h1 className="font-display text-2xl font-bold">Writ</h1>
+        {login === "invalid" && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">Wrong username or password.</p>}
+        {login === "locked" && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">Too many attempts. Try again in 15 minutes.</p>}
+        <label htmlFor="email" className="block text-sm text-muted">{dev ? "Dev: any name signs in, no password (e.g. alice or bob)" : "Your email (or username) and password"}</label>
+        <input id="email" name="email" type="text" required autoComplete="username" className="h-10 w-full rounded-md border border-line bg-surface px-3" />
+        <div className="flex gap-2">
+          <input name="password" type="password" required={!dev} aria-label="Password" autoComplete="current-password" className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3" />
+          <button className="h-10 rounded-md bg-accent px-4 font-semibold text-white">Sign in</button>
+        </div>
+      </form>
+    </main>
+  );
+}

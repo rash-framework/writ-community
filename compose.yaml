@@ -1,0 +1,24 @@
+# cp .env.template .env, then: podman compose up --build   (or docker compose up --build)
+# Open the web app (http://localhost:8543 by default) and sign in as admin with the password the first start prints
+# (podman compose logs writ). Change it to your own:
+#   podman compose exec writ node apps/server/src/auth/users.ts add admin   (type the password, then Ctrl-D)
+# Ports and addresses come from .env; change them there and rebuild.
+services:
+  writ:
+    build:
+      context: .
+      additional_contexts: { compiler: ../compiler, styles: ../styles } # sibling repos, see Containerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8544}
+        NEXT_PUBLIC_COLLAB_URL: ${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:8544}
+    ports: ["${WEB_PORT:-8543}:${WEB_PORT:-8543}", "${SERVER_PORT:-8544}:${SERVER_PORT:-8544}"]
+    environment:
+      WEB_PORT: ${WEB_PORT:-8543}
+      SERVER_PORT: ${SERVER_PORT:-8544}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8543}
+      AGENT_TOKENS: ${AGENT_TOKENS:-}
+      MAX_PAPERS: ${MAX_PAPERS:-0}
+    volumes: ["writ-data:/data"]
+    restart: unless-stopped
+volumes:
+  writ-data:

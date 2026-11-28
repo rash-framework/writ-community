@@ -1,0 +1,24 @@
+{
+  "name": "writ-community",
+  "private": true,
+  "license": "EUPL-1.2",
+  "homepage": "https://github.com/rash-framework/writ-community#readme",
+  "bugs": "https://github.com/rash-framework/writ-community/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rash-framework/writ-community.git"
+  },
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "release": "npm version --no-git-tag-version"
+  }
+}

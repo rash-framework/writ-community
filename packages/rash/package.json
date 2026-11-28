@@ -1,0 +1,24 @@
+{
+  "name": "@writeditor/rash",
+  "version": "0.1.0",
+  "private": true,
+  "license": "ISC",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sample.html": "./src/sample.html",
+    "./SKILL.md": "./SKILL.md"
+  },
+  "scripts": {
+    "test": "node --test 'src/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "prosemirror-model": "1.25.12"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "linkedom": "0.18.14",
+    "typescript": "7.0.2"
+  }
+}

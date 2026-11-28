@@ -1,0 +1,56 @@
+// Built-in login: accounts live in the server's own database (added with `node src/auth/users.ts add`), passwords hashed with scrypt.
+// A sign-in returns a random session token, stored hashed, that the browser keeps in an httpOnly cookie.
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { HttpError, store } from "../papers.ts";
+
+export const SESSION_DAYS = 30;
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
+const USERNAME = /^[a-z0-9][a-z0-9._-]{0,63}$/; // a plain sign-in name, such as the default "admin"
+const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex"); // tokens are random, so a plain hash is enough
+const scrypt = (pass: string, salt: string) => scryptSync(pass, salt, 32).toString("hex");
+const DUMMY = `${"0".repeat(32)}:${scrypt("", "0".repeat(32))}`; // an unknown email costs the same scrypt as a wrong password
+
+export const normEmail = (email: string) => email.trim().toLowerCase();
+
+/** Create or update an account; updating it signs out its open sessions. */
+export function addUser(email: string, password: string, name = "") {
+  const e = normEmail(email);
+  if (e.length > 254 || !(EMAIL.test(e) || USERNAME.test(e))) throw new HttpError(400, "Please enter a valid email address or username.");
+  if (password.length < 8) throw new HttpError(400, "The password must be at least 8 characters.");
+  const salt = randomBytes(16).toString("hex");
+  store.setAccount(e, name.trim().slice(0, 80) || e, `${salt}:${scrypt(password, salt)}`);
+}
+
+/** A fresh install gets one account, "admin", with a random password: returned once to be printed, else undefined (accounts exist). */
+export function seedAdmin() {
+  if (store.accountCount() > 0) return undefined;
+  const password = randomBytes(12).toString("base64url"); // never a well-known default: a server reachable before setup would be open
+  addUser("admin", password, "Admin");
+  return password;
+}
+
+// shortcut: failed attempts are counted per email in this process only (reset on restart); per-IP limits belong in the reverse proxy.
+const failures = new Map<string, number[]>();
+/** A session token for a right email and password, else 401 (the same for an unknown email). */
+export function login(email: string, password: string, now = Date.now()) {
+  const e = normEmail(email);
+  const recent = (failures.get(e) ?? []).filter((t) => now - t < 15 * 60_000);
+  if (recent.length >= 5) throw new HttpError(429, "Too many attempts. Try again in 15 minutes.");
+  const a = store.account(e);
+  const [salt, hash] = (a?.pass ?? DUMMY).split(":");
+  if (!a || !timingSafeEqual(Buffer.from(scrypt(password, salt), "hex"), Buffer.from(hash, "hex"))) {
+    failures.set(e, [...recent, now]);
+    throw new HttpError(401, "Wrong username or password.");
+  }
+  failures.delete(e);
+  const token = `wses_${randomBytes(24).toString("base64url")}`, expires = now + SESSION_DAYS * 864e5;
+  store.addSession(tokenHash(token), e, expires);
+  return { token, name: a.name, expires_in: Math.floor((expires - now) / 1000) };
+}
+
+/** Who a session token belongs to, or undefined (unknown, expired, or the account was removed). */
+export function sessionOf(token: string, now = Date.now()) {
+  const s = token.startsWith("wses_") ? store.session(tokenHash(token), now) : undefined;
+  return s && { email: s.email, name: s.name, exp: Math.floor(s.expires / 1000) };
+}
+export const logout = (token: string) => store.removeSession(tokenHash(token));

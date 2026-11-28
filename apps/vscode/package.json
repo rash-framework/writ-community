@@ -1,0 +1,50 @@
+{
+  "name": "writ-vscode",
+  "displayName": "Writ",
+  "description": "Edit a Writ paper's RASH HTML from VS Code or VSCodium, as yourself.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "writ",
+  "license": "EUPL-1.2",
+  "homepage": "https://github.com/rash-framework/writ-community#readme",
+  "bugs": "https://github.com/rash-framework/writ-community/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rash-framework/writ-community.git",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onFileSystem:writ",
+    "onCommand:writ.open"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "writ.open",
+        "title": "Writ: Open paper"
+      }
+    ],
+    "configuration": {
+      "title": "Writ",
+      "properties": {
+        "writ.server": {
+          "type": "string",
+          "default": "http://localhost:8544",
+          "description": "Address of the Writ server."
+        },
+        "writ.pollSeconds": {
+          "type": "number",
+          "default": 5,
+          "description": "How often to look for other people's changes in an open paper."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "node --check extension.js"
+  }
+}

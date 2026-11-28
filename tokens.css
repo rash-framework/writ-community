@@ -1,0 +1,52 @@
+/* Design tokens: one place for color, both themes. Utilities read them via @theme inline. */
+:root {
+  --bg: #fafafa; --surface: #ffffff; --ink: #111111; --muted: #767676; --line: #e5e5e5;
+  --accent: #6d4fe3; --accent-soft: #efebfd; --remote: #fff3c4; --remote-ink: #8a6100; --danger: #c0362c;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #21252b; --surface: #2f343e; --ink: #dce0e5; --muted: #a1a7b3; --line: #464b57;
+    --accent: #a593ff; --accent-soft: #2f2b4d; --remote: #4a3b10; --remote-ink: #f3cf6a; --danger: #ff8a7a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #21252b; --surface: #2f343e; --ink: #dce0e5; --muted: #a1a7b3; --line: #464b57;
+  --accent: #a593ff; --accent-soft: #2f2b4d; --remote: #4a3b10; --remote-ink: #f3cf6a; --danger: #ff8a7a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-remote: var(--remote);
+  --color-remote-ink: var(--remote-ink);
+  --color-danger: var(--danger);
+  /* square, editor-like corners; rounded-full (avatars, badges) is untouched */
+  --radius-sm: 0px; --radius-md: 2px; --radius-lg: 2px; --radius-xl: 3px; --radius-2xl: 3px;
+  /* landing brand palette (same in both themes: it sits on its own gradient) */
+  --color-brand-purple: var(--accent); /* the old purple: the editor's buttons now follow the page accent */
+  --color-brand-violet: color-mix(in srgb, var(--accent) 85%, black);
+  --color-brand-teal: #2cc9ad;
+  --color-brand-yellow: #f6c90e;
+  --font-display: var(--font-montserrat), var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-serif4), Georgia, serif;
+  --font-paper: "Helvetica Neue", Helvetica, Arial, var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+body { background: var(--bg); color: var(--ink); }
+/* The marketing pages are always light, whatever the OS theme (the editor still follows it). */
+.theme-light {
+  --bg: #fafafa; --surface: #ffffff; --ink: #111111; --muted: #767676; --line: #e5e5e5;
+  --accent: #6d4fe3; --accent-soft: #efebfd; --remote: #fff3c4; --remote-ink: #8a6100; --danger: #c0362c;
+  color-scheme: light;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

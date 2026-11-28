@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "../../../tokens.css";
+/* The page itself shows no focus ring: the caret and selection already say where you are. */
+.paper :focus, .paper :focus-visible { outline: none; }
+
+/* ---------- The paper: RASH rendered like a journal page. Targets editor DOM, so plain CSS. ---------- */
+/* In a layer, so a style's CSS (unlayered, written against .paper-pdf and .p-* only) wins over these without specificity games. */
+@layer paper {
+.paper .ProseMirror { outline: none; white-space: pre-wrap; word-wrap: break-word; }
+.ProseMirror .is-collapsed { display: none; }
+.ProseMirror span[data-rash-author] { cursor: pointer; border-radius: 4px; padding: 0; color: var(--ink); }
+.ProseMirror span[data-rash-author]:hover, .ProseMirror span[data-rash-author].ProseMirror-selectednode { background: var(--accent-soft); outline: none; }
+.ProseMirror span[data-rash-author]:empty::before { content: "Name"; opacity: .5; }
+.ProseMirror .author-marks { margin: 0 .5em 0 0; }
+.ProseMirror .author-line, .ProseMirror .byline-date { display: none; }
+.ProseMirror .author-marks sup { font-size: .7em; line-height: 0; }
+.ProseMirror .orcid { display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 10px; margin-left: 2px; border-radius: 50%;
+  background: #a6ce39; color: #fff; font: 700 5px/1 var(--font-sans); text-decoration: none; vertical-align: 1px; }
+.ProseMirror .byline-extra .emails a { color: var(--accent); text-decoration: none; }
+.ProseMirror .byline-extra .emails a:hover { text-decoration: underline; }
+.ProseMirror a[href^="#fn-"] { font-size: .75em; vertical-align: super; line-height: 0; text-decoration: none; }
+.ProseMirror .kw-raw { display: none; }
+/* Keywords read as the PDF's plain "a, b, c" run; only hover hints they are editable. */
+.ProseMirror .kw-tags { display: inline; font: inherit; text-align: inherit; cursor: text; }
+.ProseMirror .kw-tag:not(:last-child)::after { content: ", "; }
+.ProseMirror .kw-tags:hover .kw-tag { color: var(--accent); }
+/* The "+ Add ..." chips sit in the page's right margin, out of the flow: the PDF has no such rows, so they must not move the text. */
+.ProseMirror .add-btn { position: absolute; left: 100%; margin-left: 8px; white-space: nowrap; font: 13px/1 var(--font-sans); color: var(--accent); border-radius: 4px; padding: 4px 6px; user-select: none; }
+.ProseMirror .add-btn:hover { background: var(--accent-soft); }
+/* Placeholders sit out of the flow so the caret stays at the start of the empty line. */
+.ProseMirror .is-empty { position: relative; }
+.ProseMirror .is-empty::before { position: absolute; pointer-events: none; color: var(--muted); opacity: .45; content: "Heading"; }
+.ProseMirror h1[data-rash-title].is-empty::before { content: "Title"; }
+.ProseMirror p[data-rash-subtitle].is-empty::before { content: "Subtitle"; }
+.ProseMirror p[data-rash-keywords].is-empty::before { content: "Keywords, comma separated"; }
+.ProseMirror .byline-extra .affiliation { display: block; font-size: 13px; }
+.ProseMirror .byline-extra .affiliation:first-of-type { margin-top: 6px; }
+.ProseMirror .byline-extra .affiliation sup { margin: 0 3px 0 0; }
+@media print { .pagedjs_page:has(.p-blank) { display: none !important; } }
+@media print { .ProseMirror .add-btn, .ProseMirror .is-empty::before { display: none; } }
+/* The abstract is a grey card; its heading reads as the card's label. */
+.ProseMirror section[role="doc-abstract"] { position: relative; }
+.ProseMirror section[role="doc-abstract"]:hover > .float-remove { opacity: 1; }
+/* Citations and cross-references are 18px wide: pad the hit area to a comfortable target without moving the text. */
+.ProseMirror a[href^="#"]:not([href^="#fn-"]) { padding: 6px 3px; margin: -6px -3px; }
+.ProseMirror p[role="math"]:empty::before { content: "LaTeX formula"; opacity: .5; }
+.ProseMirror div[data-rash-headmeta] { display: none; }
+/* Figures hug their image or table, so the remove button sits on the object's own corner. */
+.ProseMirror figure { position: relative; }
+.ProseMirror .float-remove { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border-radius: 6px; background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--muted); opacity: 0; transition: opacity .12s, color .12s; }
+.ProseMirror figure:has(> table) > .float-remove { top: -32px; right: 0; }
+.ProseMirror figure:hover > .float-remove, .ProseMirror .float-remove:focus-visible { opacity: 1; }
+.ProseMirror .float-remove:hover { color: var(--danger); }
+@media (hover: none) { .ProseMirror .float-remove { opacity: 1; } }
+@media print { .ProseMirror .float-remove { display: none; } }
+.ProseMirror figure td.cell-sel, .ProseMirror figure th.cell-sel { background: var(--accent-soft); }
+.ProseMirror .cell-sel ::selection { background: transparent; }
+.ProseMirror .by-remote { background: var(--remote); border-radius: 2px; transition: background 1s; }
+.rv-del, .rv-ins { cursor: pointer; }
+.rv-meta { margin: 6px 0 30px; padding: 4px 8px; border: 1px dashed var(--line, #ccc); border-radius: 6px; font-size: 0.8rem; font-family: var(--font-sans, sans-serif); color: #555; user-select: none; }
+.rv-del { background: #fde2e2; color: #b42318; text-decoration: line-through; border-radius: 4px; padding: 0 3px; }
+.rv-ins { background: #dcfce7; color: #166534; border-radius: 4px; padding: 0 3px; }
+.ProseMirror-selectednode img { outline: 2px solid var(--accent); }
+}
+
+/* An empty field has no row in the PDF, so its row takes no height here; it grows once the cursor is in it (.is-empty). */
+.paper-pdf.ProseMirror :is(.p-subtitle, .p-keywords):not(.is-empty):has(> .add-btn), .paper-pdf.ProseMirror .p-authors:not(:has([data-rash-author])) { height: 0; margin: 0; }
+.paper-pdf.ProseMirror :is(.p-subtitle, .p-keywords, .p-authors) > br.ProseMirror-trailingBreak { display: none; }
+
+/* collaborator cursors (y-prosemirror) */
+.ProseMirror-yjs-cursor { position: relative; margin: 0 -1px; border-left: 2px solid; word-break: normal; pointer-events: none; }
+.ProseMirror-yjs-cursor > div { position: absolute; top: -1.3em; left: -2px; font: 600 11px/1 var(--font-sans); color: #fff; padding: 3px 5px; border-radius: 3px 3px 3px 0; white-space: nowrap; user-select: none; }
+
+/* prosemirror-view essentials */
+.ProseMirror { position: relative; font-variant-ligatures: none; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+/* ProseMirror's own rule: its filler image must stay inline, or Tailwind's img { display: block } breaks the line before every author. */
+.ProseMirror img.ProseMirror-separator { display: inline !important; border: none !important; margin: 0 !important; width: 0 !important; }
+.ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
+.ProseMirror-gapcursor:after { content: ""; display: block; position: absolute; top: -2px; width: 20px; border-top: 1px solid var(--ink); animation: pm-blink 1.1s steps(2, start) infinite; }
+.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+@keyframes pm-blink { to { visibility: hidden; } }
+
+/* PDF preview (Paged.js): pages as sheets on a desk on screen, bare pages in print. */
+.pdf-preview .pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.pdf-preview .pagedjs_page { background: #fff; box-shadow: 0 1px 2px rgb(30 20 80 / .08), 0 12px 32px rgb(30 20 80 / .12); border-radius: 2px; }
+
+/* Grouped toolbar boxes (B I U | lists | …) */
+.tb-group { display: flex; align-items: center; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); }
+
+@media print {
+  body:has(.pdf-preview) > :not(.pdf-preview) { display: none !important; }
+  .pdf-preview { position: static !important; background: #fff !important; display: block !important; }
+  .pdf-preview .pdf-scroll { overflow: visible !important; padding: 0 !important; }
+  .pdf-preview .pagedjs_pages { display: block; }
+  .pdf-preview .pagedjs_page { box-shadow: none; border-radius: 0; }
+  .no-print { display: none !important; }
+  body, main { background: #fff !important; display: block !important; height: auto !important; overflow: visible !important; }
+  .paper { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; }
+  .ProseMirror .by-remote, .ProseMirror-yjs-cursor { all: unset; }
+}
+
+/* Preview pages: the paragraph the cursor is in, and a hover cue when a click jumps to it in the page. */
+.pdf-scroll .pv-cur { background: rgb(109 79 227 / .12); }
+.pdf-link [data-blk]:hover { background: rgb(109 79 227 / .07); cursor: pointer; }
+@media print { .pdf-scroll .pv-cur, .pdf-link [data-blk]:hover { background: none; } }
+/* In Document the "+ Add ..." chips are a row above the sheet (Workspace); only the plain HTML page keeps them in its margin. */
+[data-chips="above"] .add-btn { display: none; }
+/* HTML page: collapsed subtitle and authors rows share one line, so lift the subtitle's chip above the authors' (the subtitle comes first). */
+.paper-pdf.ProseMirror .p-subtitle:not(.is-empty):has(> .add-btn) > .add-btn { margin-top: -26px; }
+
+/* Suggestions (track changes): added text green and underlined, deleted text red and struck through. The page is always light; the panel preview (.sg-*) keeps the same light colours in dark mode too. */
+.ProseMirror ins[data-suggest], .sg-ins { background: #dcfce7; color: #166534; text-decoration: underline; border-radius: 2px; }
+.ProseMirror del[data-suggest], .sg-del { background: #fde2e2; color: #b42318; text-decoration: line-through; border-radius: 2px; }
+@media print { .ProseMirror ins[data-suggest], .ProseMirror del[data-suggest] { background: none; color: inherit; } }
+.ProseMirror figure[data-comment] { box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.28); cursor: pointer; }
+.ProseMirror span[data-comment] { background: rgba(250, 204, 21, 0.28); border-radius: 2px; cursor: pointer; }
+.ProseMirror ins[data-suggest], .ProseMirror del[data-suggest] { cursor: pointer; }
+.ProseMirror .rv-active { box-shadow: 0 0 0 2px var(--color-accent, #2f5bea); border-radius: 2px; }
+@media print { .ProseMirror span[data-comment] { background: none; } .ProseMirror .rv-active { box-shadow: none; } }
+
+/* The web view draws the page on the theme's surface, so the style's fixed dark-on-white ink must follow the theme. */
+/* (the sheet copies the theme tokens into --w-*, because the style redefines --ink and friends on .paper-pdf itself) */
+[data-page-off] .ProseMirror.paper-pdf { --ink: var(--w-ink); --muted: var(--w-muted); --accent: var(--w-accent); --line: var(--w-line); --bg: var(--w-bg); }
+
+/* A style's byline in the editor (components/adapters/byline.ts): the author nodes are hidden, the style's own markup is shown and clicking a name selects it. */
+.paper-pdf.ProseMirror .authors-src { display: none; }
+.paper-pdf.ProseMirror [data-author] { cursor: pointer; border-radius: 4px; }
+.paper-pdf.ProseMirror [data-author]:hover, .paper-pdf.ProseMirror [data-author].sel { background: var(--accent-soft); }
+.paper-pdf.ProseMirror [data-author]:empty::before { content: "Name"; opacity: .5; }
+.paper-pdf.ProseMirror .p-authors .p-foot { display: block; margin-top: 8pt; font: 400 .85em/1.2 var(--serif); }
+/* shortcut: a style with its own byline puts the keywords after the abstract; the page is one column, so order moves them. */
+.paper-pdf.ProseMirror:has(> [data-byline]) { display: flex; flex-direction: column; }
+.paper-pdf.ProseMirror:has(> [data-byline]) > :is(.p-keywords, .add-abstract) { order: 1; }
+.paper-pdf.ProseMirror:has(> [data-byline]) > :not(.p-title, .p-subtitle, .p-authors, .p-keywords, .add-abstract, section[role="doc-abstract"]) { order: 2; }
+.paper-pdf.ProseMirror :is(span, p, h1, a, button, section, li, td, th):is(:focus, :focus-visible, .ProseMirror-selectednode) { outline: none; box-shadow: none; }
+/* Printed text (lib/printed.ts): the typeset formula stands in for its source until the cursor enters it. */
+.paper-pdf.ProseMirror .tex-src { display: none; }
+.paper-pdf.ProseMirror .tex { cursor: text; }
+.paper-pdf.ProseMirror div.tex { display: block; }
+/* Footnotes at the page foot (lib/paginate.ts): the class's short rule, then each note indented. */
+.paper-pdf .page-notes { padding-top: 1pt; background: linear-gradient(#000, #000) top left / 2in .5pt no-repeat; }
+.paper-pdf .page-notes .p-note { padding-left: 12.65pt; }
+/* Dragged column widths are % of the table, so the table must honour them. */
+.ProseMirror table:has(> tbody > tr > :is(td, th)[style*="width"]) { table-layout: fixed; width: 100%; }
+.ProseMirror.col-resizing { cursor: col-resize; }
