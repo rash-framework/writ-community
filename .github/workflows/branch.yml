@@ -31,6 +31,7 @@ jobs:
         run: |
           for r in writeditor/styles rash-framework/rocs; do git clone --depth 1 "https://github.com/$r.git" "../${r#*/}"; done
           for r in styles rocs; do (cd "../$r" && pnpm install --frozen-lockfile); done
+          (cd ../styles && pnpm build)  # dist/<style>.css: what rocs prints PDFs with (not in git)
       - run: pnpm install --frozen-lockfile
       - name: Version matches the branch, the changelog and a free tag
         if: github.event_name == 'push'
