@@ -12,8 +12,8 @@ Where RASH has no markup for something Writ needs, the closest allowed form is u
 - WYSIWYG RASH editor: sections, figures, tables, maths, footnotes, references
 - Live collaboration, comments, suggesting mode
 - Unlimited history and compare, every change attributed
-- Import LaTeX and Word; export RASH, LaTeX and PDF
-- RASH paper style; venue styles come from [rash-framework/styles](https://github.com/rash-framework/styles)
+- Import LaTeX and Word; export RASH, LaTeX and PDF (printed by rocs on the server, optionally anonymized for blind review)
+- Paper styles from [writeditor/styles](https://github.com/writeditor/styles): RASH, arXiv, Cambridge, CEUR-WS, OUP
 - Agent functionalities: your own agents over MCP or HTTP, and AI in the sidebar with your own API key
 - Built-in accounts, managed by the operator
 - Self-hosted: one container, settings in one `.env` file
@@ -29,20 +29,22 @@ packages/rash   RASH ⇄ ProseMirror schema, outline (semantic index)
 
 Two sibling repos are linked in, checked out next to this one:
 
-- [rash-framework/compiler](https://github.com/rash-framework/compiler): RASH HTML → LaTeX (PDF, DOCX, XML to follow). Anything that turns RASH into another format belongs there.
-- [rash-framework/styles](https://github.com/rash-framework/styles): paper styles (page CSS, editor CSS, style fields).
+- [rash-framework/rocs](https://github.com/rash-framework/rocs): RASH HTML → LaTeX (PDF, DOCX, XML to follow). Anything that turns RASH into another format belongs there.
+- [writeditor/styles](https://github.com/writeditor/styles): paper styles (page CSS, editor CSS, style fields).
 
 ## Develop
 
 Requires Node 24 and pnpm (`corepack enable`).
 
 ```sh
-git clone https://github.com/rash-framework/compiler ../compiler
-git clone https://github.com/rash-framework/styles ../styles
-(cd ../compiler && pnpm install)   # the compiler has its own dependencies
+git clone https://github.com/writeditor/styles ../styles
+git clone https://github.com/rash-framework/rocs ../rocs
+(cd ../styles && pnpm build)   # dist/<style>.css, what PDFs are printed with
+(cd ../rocs && pnpm install)   # rocs has its own dependencies
 pnpm install
 cp .env.template .env   # optional: ports and addresses (defaults: web :8543, server :8544)
 pnpm dev            # web on http://localhost:8543, server on :8544 (agent token: dev-agent-token)
+                    # PDF export needs Chrome or Chromium, found in the usual places (CHROMIUM=/path overrides; the container has it)
 pnpm test           # RASH round-trip, LaTeX, server edit/attribution tests
 pnpm typecheck
 ```
@@ -87,12 +89,12 @@ One version for the whole app, [SemVer](https://semver.org) `0.x` while the pape
 - Pushing the branch runs `.github/workflows/branch.yml`: it checks that the branch name, `package.json` and the newest changelog entry agree, that the tag is free, and that typecheck and tests pass. If they do, it opens the pull request against `main`.
 - You review and merge the pull request. Merging runs `.github/workflows/release.yml`, which tags `vX.Y.Z` on the merge commit and creates the GitHub release.
 - One-time GitHub setup (Settings): Actions > General > "Allow GitHub Actions to create and approve pull requests". Branch rulesets on `main` need a paid plan, so nothing enforces the no-push rule: it is a rule for people and for agents. Never push to `main`.
-- Tag the container image with that version and the short commit: `podman build --build-context compiler=../compiler --build-context styles=../styles -t writ:$(node -p "require('./package.json').version") .`
+- Tag the container image with that version and the short commit: `podman build --build-context rocs=../rocs --build-context styles=../styles -t writ:$(node -p "require('./package.json').version") .`
 - Saved papers have their own compatibility story: `migrateHeader` upgrades old papers. If the format changes, add a migration there; the app version alone does not carry it.
 
 ## Deliver with podman (or docker)
 
-One image runs both apps: the web app on `WEB_PORT` (8543) and the API/collaboration server on `SERVER_PORT` (8544). The compiler and styles repos must be checked out next to this one. Ports and addresses live in `.env` (copy `.env.template`); compose reads it for both the build and the run:
+One image runs both apps: the web app on `WEB_PORT` (8543) and the API/collaboration server on `SERVER_PORT` (8544). The rocs and styles repos must be checked out next to this one. Ports and addresses live in `.env` (copy `.env.template`); compose reads it for both the build and the run:
 
 ```sh
 cp .env.template .env
@@ -105,7 +107,7 @@ If `podman compose` hands off to docker-compose and the build fails on "addition
 Open http://localhost:8543 and sign in as `admin` with the password the first start prints (find it with `podman compose logs writ | grep password`; the `exec` line above replaces it). Without compose:
 
 ```sh
-podman build --build-context compiler=../compiler --build-context styles=../styles -t writ .
+podman build --build-context rocs=../rocs --build-context styles=../styles -t writ .
 podman run -d --name writ -p 8543:8543 -p 8544:8544 -v writ-data:/data --env-file .env writ
 ```
 

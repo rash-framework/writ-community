@@ -2,15 +2,26 @@
 // from it, so a new capability is one entry here and shows up on every surface with the same input checks.
 import type { ZodRawShape } from "zod";
 import { z } from "zod";
+import { parseHTML } from "linkedom";
 import type { Node as PMNode } from "prosemirror-model";
 import type { Hocuspocus } from "@hocuspocus/server";
 import { serializeRASH, outline, findSection, toHTML, suggestions, threads } from "@writeditor/rash";
-import { exportLaTeX, UnknownTemplateError } from "@writeditor/compiler";
+import { exportLaTeX, UnknownTemplateError } from "rocs";
 import { edit, read, history, notesOf, addComment, suggestInSection, decideSuggestion, resolveComment, type Actor } from "./papers.ts";
 import { HttpError } from "./errors.ts";
 
 /** LaTeX for a paper, in its own style (writ:style, else RASH); a style the compiler lacks is a 400, not a crash. */
 export const latex = (doc: PMNode) => exportLaTeX(serializeRASH(doc)).catch((e) => { throw e instanceof UnknownTemplateError ? new HttpError(400, e.message) : e; });
+/** The paper as a PDF in its own style (a style not offered prints as RASH), by rocs on the server; `anon` drops authors and acknowledgements for blind review. */
+export async function pdf(doc: PMNode, anon = false): Promise<Uint8Array> {
+  const { printPdf, pdfStyle } = await import("rocs/pdf"); // on demand: it needs Chromium (CHROMIUM) and rocs' optional dependencies
+  const page = parseHTML(serializeRASH(doc)).document;
+  page.querySelectorAll("img").forEach((i) => { if (!/^data:/i.test(i.getAttribute("src") ?? "")) i.removeAttribute("src"); }); // only inline images: a relative path would read the server's own files
+  if (anon) page.querySelectorAll('meta[name="dc.creator"], [role="doc-acknowledgements"]').forEach((e) => e.remove());
+  const rash = page.toString();
+  let style; try { style = pdfStyle(rash); } catch (e) { if (!(e instanceof UnknownTemplateError)) throw e; style = pdfStyle(rash, "rash"); }
+  return printPdf(rash, style); // shortcut: one Chromium per request, no queue; cap concurrent prints if exports pile up
+}
 
 /** What a tool may do: read the current paper, or change it (as the caller, through the attribution and RASH checks). */
 export type Ctx = { paper: string; hp: Hocuspocus; who: Actor; doc(): Promise<PMNode>; notes(): Promise<Record<string, unknown>>; apply(change: (doc: PMNode) => PMNode): Promise<{ direct: boolean }> };

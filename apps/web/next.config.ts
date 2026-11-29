@@ -11,8 +11,7 @@ const config: NextConfig = {
     { key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] }],
   output: "standalone", // slim server bundle for the container image
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)), // parent of the monorepo, so the linked ../styles repo is traced too (switch back to "../.." once it is a git dependency)
-  // Paged.js source pulls es5-ext paths with "#" in them, which the bundler mangles ("contains.call is not a function"); use its prebuilt bundle.
-  turbopack: { root: fileURLToPath(new URL("../../..", import.meta.url)), resolveAlias: { pagedjs: "./node_modules/pagedjs/dist/paged.esm.js" } },
+  turbopack: { root: fileURLToPath(new URL("../../..", import.meta.url)) },
 };
 
 export default config;
