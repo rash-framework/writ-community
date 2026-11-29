@@ -29,7 +29,7 @@ jobs:
       # shortcut: their default branch, not a pinned commit; pin a ref here if a release must build against exact versions.
       - name: Sibling repos
         run: |
-          for r in writeditor/styles rash-framework/rocs; do git clone --depth 1 "https://github.com/$r.git" "../${r#*/}"; done
+          for r in styles rocs; do git clone --depth 1 "https://github.com/rash-framework/$r.git" "../$r"; done
           for r in styles rocs; do (cd "../$r" && pnpm install --frozen-lockfile); done
           (cd ../styles && pnpm build)  # dist/<style>.css: what rocs prints PDFs with (not in git)
       - run: pnpm install --frozen-lockfile

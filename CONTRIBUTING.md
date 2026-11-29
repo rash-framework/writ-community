@@ -7,7 +7,7 @@ Thanks for helping. Bug reports and ideas: [open an issue](https://github.com/ra
 Writ needs Node 24, pnpm (`corepack enable`) and two sibling repos next to this one:
 
 ```sh
-git clone https://github.com/writeditor/styles.git ../styles && (cd ../styles && pnpm install && pnpm build)
+git clone https://github.com/rash-framework/styles.git ../styles && (cd ../styles && pnpm install && pnpm build)
 git clone https://github.com/rash-framework/rocs.git ../rocs && (cd ../rocs && pnpm install)
 pnpm install
 cp .env.template .env   # optional: ports and addresses

@@ -1,7 +1,7 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   { version: "0.1.2", notes: [
-    "Pick any paper style from writeditor/styles: RASH, arXiv, Cambridge, CEUR-WS and OUP.",
+    "Pick any paper style from rash-framework/styles: RASH, arXiv, Cambridge, CEUR-WS and OUP.",
     "PDF export is printed on the server by rocs, in the paper's style, with an anonymized option for blind review. The in-browser print preview is gone.",
     "LaTeX export now comes from rocs, which replaces the compiler repo.",
     "The README says where to find the admin password the first start prints.",

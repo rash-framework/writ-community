@@ -13,7 +13,7 @@ Where RASH has no markup for something Writ needs, the closest allowed form is u
 - Live collaboration, comments, suggesting mode
 - Unlimited history and compare, every change attributed
 - Import LaTeX and Word; export RASH, LaTeX and PDF (printed by rocs on the server, optionally anonymized for blind review)
-- Paper styles from [writeditor/styles](https://github.com/writeditor/styles): RASH, arXiv, Cambridge, CEUR-WS, OUP
+- Paper styles from [rash-framework/styles](https://github.com/rash-framework/styles): RASH, arXiv, Cambridge, CEUR-WS, OUP
 - Agent functionalities: your own agents over MCP or HTTP, and AI in the sidebar with your own API key
 - Built-in accounts, managed by the operator
 - Self-hosted: one container, settings in one `.env` file
@@ -30,14 +30,14 @@ packages/rash   RASH ⇄ ProseMirror schema, outline (semantic index)
 Two sibling repos are linked in, checked out next to this one:
 
 - [rash-framework/rocs](https://github.com/rash-framework/rocs): RASH HTML → LaTeX (PDF, DOCX, XML to follow). Anything that turns RASH into another format belongs there.
-- [writeditor/styles](https://github.com/writeditor/styles): paper styles (page CSS, editor CSS, style fields).
+- [rash-framework/styles](https://github.com/rash-framework/styles): paper styles (page CSS, editor CSS, style fields).
 
 ## Develop
 
 Requires Node 24 and pnpm (`corepack enable`).
 
 ```sh
-git clone https://github.com/writeditor/styles ../styles
+git clone https://github.com/rash-framework/styles ../styles
 git clone https://github.com/rash-framework/rocs ../rocs
 (cd ../styles && pnpm build)   # dist/<style>.css, what PDFs are printed with
 (cd ../rocs && pnpm install)   # rocs has its own dependencies
