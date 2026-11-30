@@ -108,6 +108,7 @@ Open http://localhost:8543 and sign in as `admin` with the password the first st
 
 ```sh
 podman build --build-context rocs=../rocs --build-context styles=../styles -t writ .
+# docker: docker build -f Containerfile --build-context rocs=../rocs --build-context styles=../styles -t writ .
 podman run -d --name writ -p 8543:8543 -p 8544:8544 -v writ-data:/data --env-file .env writ
 ```
 

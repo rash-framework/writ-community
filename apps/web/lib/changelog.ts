@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; notes: string[] }[] = [
     "PDF export is printed on the server by rocs, in the paper's style, with an anonymized option for blind review. The in-browser print preview is gone.",
     "LaTeX export now comes from rocs, which replaces the compiler repo.",
     "The README says where to find the admin password the first start prints.",
+    "docker compose builds the image: compose now names the Containerfile, which docker would not find on its own.",
     "pnpm 12.23 and dependencies updated to their latest releases.",
   ] },
   { version: "0.1.1", notes: [
