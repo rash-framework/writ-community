@@ -75,7 +75,7 @@ With compose, run these in the project folder (`podman compose` works the same):
 | Change a password | `docker compose exec writ node apps/server/src/auth/users.ts passwd ada@lab.org` |
 | Remove a person | `docker compose exec writ node apps/server/src/auth/users.ts remove ada@lab.org` |
 
-`add` and `passwd` then ask for the password: type it, press Enter, then Ctrl-D. It is shown as you type. To avoid that, or from a script, pipe it in with `-T`:
+`add` and `passwd` then ask for the password: type it and press Enter. It is shown as you type. To avoid that, or from a script, pipe it in with `-T`:
 
 ```sh
 printf '%s' 'a long password' | docker compose exec -T writ node apps/server/src/auth/users.ts passwd ada@lab.org

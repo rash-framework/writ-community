@@ -398,6 +398,6 @@ const preset = process.env.ADMIN_PASSWORD;
 let adminPassword: string | undefined;
 try { adminPassword = OPEN ? undefined : seedAdmin(preset); } catch (e) { console.error(`ADMIN_PASSWORD: ${(e as Error).message}`); process.exit(1); }
 if (adminPassword) console.warn(preset ? `No accounts yet: created "admin" with the password in ADMIN_PASSWORD.`
-  : `No accounts yet: created "admin" with password ${adminPassword} (shown only now). Change it: node apps/server/src/auth/users.ts passwd admin (new password on stdin)`);
+  : `No accounts yet: created "admin" with password ${adminPassword} (shown only now). Change it with users.ts passwd admin: see README, Accounts (with compose: docker compose exec writ node apps/server/src/auth/users.ts passwd admin)`);
 await server.listen();
 console.log(`writeditor server on :${PORT}  (ws + /api/papers/:id + /mcp/:id)`);

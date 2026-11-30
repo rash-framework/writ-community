@@ -3,7 +3,7 @@ export const CHANGELOG: { version: string; notes: string[] }[] = [
   { version: "0.1.5", notes: [
     "ADMIN_PASSWORD in .env sets the admin password on the first start, instead of a random one printed in the logs.",
     "Removing an account or changing its password now also closes its open editor tabs within seconds; before, they could keep editing until the session expired (30 days). users.ts remove refuses an unknown account instead of reporting it removed.",
-    "users.ts passwd <account> changes only a password. Typing a password into users.ts under docker compose exec works (it failed with EAGAIN), add no longer resets an account's name when none is given, and a refused password prints one line instead of a stack trace.",
+    "users.ts passwd <account> changes only a password. Typing a password into users.ts under docker compose exec works (it failed with EAGAIN), add no longer resets an account's name when none is given, a typed password ends with Enter (no Ctrl-D), and a refused password prints one line instead of a stack trace. The README's Accounts section explains the first admin and every account command.",
   ] },
   { version: "0.1.4", notes: [
     "The container image builds from a fresh clone: the build no longer copies apps/web/public, an empty folder git does not keep.",

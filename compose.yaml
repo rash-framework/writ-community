@@ -1,7 +1,7 @@
 # cp .env.template .env, then: podman compose up --build   (or docker compose up --build)
 # Open the web app (http://localhost:8543 by default) and sign in as admin: with ADMIN_PASSWORD from .env, or the password
 # the first start prints (podman compose logs writ). Change it later:
-#   podman compose exec writ node apps/server/src/auth/users.ts passwd admin   (type the password, Enter, then Ctrl-D)
+#   podman compose exec writ node apps/server/src/auth/users.ts passwd admin   (type the password, then Enter)
 # Ports and addresses come from .env; change them there and rebuild.
 services:
   writ:
