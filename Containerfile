@@ -18,8 +18,7 @@ COPY . .
 ARG NEXT_PUBLIC_COLLAB_URL=ws://localhost:8544
 ARG NEXT_PUBLIC_API_URL=http://localhost:8544
 RUN NEXT_TELEMETRY_DISABLED=1 pnpm --filter @writeditor/web build \
- && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static \
- && cp -r apps/web/public apps/web/.next/standalone/apps/web/public
+ && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static  # no apps/web/public: Writ has no static files (add its cp here if one appears)
 
 # shortcut: the image keeps the whole build stage (dev deps included, TypeScript is run directly by Node); slim it with `pnpm deploy --prod` when size matters.
 FROM build AS app

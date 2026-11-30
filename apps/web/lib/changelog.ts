@@ -1,5 +1,8 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.4", notes: [
+    "The container image builds from a fresh clone: the build no longer copies apps/web/public, an empty folder git does not keep.",
+  ] },
   { version: "0.1.3", notes: [
     "docker compose and podman compose work from a plain checkout: styles come from npm (@rash-framework/styles), and rocs runs as its own service, built by compose from its git repository. No sibling repos needed. Docker builds no longer copy local node_modules, .env or databases into the image.",
   ] },
