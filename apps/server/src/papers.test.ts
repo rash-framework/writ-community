@@ -56,6 +56,11 @@ test("built-in login: valid emails, scrypt passwords, sessions that end", () => 
   assert.throws(() => login("admin", "admin"), { status: 401 });
   assert.equal(sessionOf(login("Admin", pw).token)?.name, "Admin");
   addUser("admin", "a better password"); assert.throws(() => login("admin", "admin"), { status: 401 });
+  assert.equal(store.account("admin")!.name, "Admin"); // a password change without a name keeps the name
+  store.removeAccount("admin", ownerOf("admin"));
+  assert.throws(() => seedAdmin("short"), { status: 400 }); // ADMIN_PASSWORD is checked like any password
+  assert.equal(seedAdmin("preset password"), "preset password");
+  assert.equal(sessionOf(login("admin", "preset password").token)?.name, "Admin");
   store.removeAccount("admin", ownerOf("admin"));
   for (const bad of ["", ".ana", "ana lima", "ana@lab", "a b@lab.org", `${"x".repeat(250)}@lab.org`, "<script>@x.io"])
     assert.throws(() => addUser(bad, "long enough"), { status: 400 }, bad);

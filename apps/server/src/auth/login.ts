@@ -12,19 +12,19 @@ const DUMMY = `${"0".repeat(32)}:${scrypt("", "0".repeat(32))}`; // an unknown e
 
 export const normEmail = (email: string) => email.trim().toLowerCase();
 
-/** Create or update an account; updating it signs out its open sessions. */
+/** Create or update an account; updating it signs out its open sessions. No name keeps the current one. */
 export function addUser(email: string, password: string, name = "") {
   const e = normEmail(email);
   if (e.length > 254 || !(EMAIL.test(e) || USERNAME.test(e))) throw new HttpError(400, "Please enter a valid email address or username.");
   if (password.length < 8) throw new HttpError(400, "The password must be at least 8 characters.");
   const salt = randomBytes(16).toString("hex");
-  store.setAccount(e, name.trim().slice(0, 80) || e, `${salt}:${scrypt(password, salt)}`);
+  store.setAccount(e, name.trim().slice(0, 80) || store.account(e)?.name || e, `${salt}:${scrypt(password, salt)}`);
 }
 
-/** A fresh install gets one account, "admin", with a random password: returned once to be printed, else undefined (accounts exist). */
-export function seedAdmin() {
+/** A fresh install gets one account, "admin": with `preset` (ADMIN_PASSWORD) as its password, else a random one. Returns the password, or undefined (accounts exist). */
+export function seedAdmin(preset?: string) {
   if (store.accountCount() > 0) return undefined;
-  const password = randomBytes(12).toString("base64url"); // never a well-known default: a server reachable before setup would be open
+  const password = preset || randomBytes(12).toString("base64url"); // never a well-known default: a server reachable before setup would be open
   addUser("admin", password, "Admin");
   return password;
 }

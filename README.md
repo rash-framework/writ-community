@@ -54,13 +54,15 @@ git clone https://github.com/rash-framework/rocs ../rocs && (cd ../rocs && corep
 
 ## Accounts
 
-Writ Community has a built-in login: accounts live in the server's SQLite database (`DB_PATH`), with scrypt-hashed passwords. There is no sign-up page; the server's operator adds people. A fresh database starts with one account, `admin`, with a random password that the server prints once on its first start (`podman compose logs writ`). Sign in with it, then set your own: `node apps/server/src/auth/users.ts add admin`.
+Writ Community has a built-in login: accounts live in the server's SQLite database (`DB_PATH`), with scrypt-hashed passwords. There is no sign-up page; the server's operator adds people. A fresh database starts with one account, `admin`. Its password is `ADMIN_PASSWORD` from `.env` if set; otherwise a random one that the server prints once on its first start (`podman compose logs writ`). `ADMIN_PASSWORD` is only read then: change the password later with `node apps/server/src/auth/users.ts passwd admin`.
 
 Accounts are an email or a plain username:
 
 ```sh
 cd apps/server
-node src/auth/users.ts add ada@lab.org "Ada Lovelace"  # type the password (8+ characters), then Ctrl-D; running it again changes name/password and signs them out
+node src/auth/users.ts add ada@lab.org "Ada Lovelace"  # type the password (8+ characters), Enter, then Ctrl-D; running it again updates name and password and signs them out
+node src/auth/users.ts passwd ada@lab.org              # a new password only (name kept); signs them out
+printf '%s' 'a long password' | node src/auth/users.ts passwd ada@lab.org   # or pipe it in (in the container: compose exec -T)
 node src/auth/users.ts remove ada@lab.org           # ends their sessions and revokes their keys; their papers stay
 ```
 
@@ -100,10 +102,10 @@ One image runs both apps: the web app on `WEB_PORT` (8543) and the API/collabora
 ```sh
 cp .env.template .env
 podman compose up --build -d                                             # or: docker compose up --build -d
-podman compose exec writ node apps/server/src/auth/users.ts add admin   # new admin password on stdin
+podman compose exec writ node apps/server/src/auth/users.ts passwd admin   # new admin password on stdin
 ```
 
-Open http://localhost:8543 and sign in as `admin` with the password the first start prints (find it with `podman compose logs writ | grep password`; the `exec` line above replaces it). Without compose:
+Open http://localhost:8543 and sign in as `admin` with the password the first start prints (`ADMIN_PASSWORD` in `.env` sets it instead; else find it with `podman compose logs writ | grep password`; the `exec` line above replaces it). Without compose:
 
 ```sh
 podman build -t writ .                     # docker: docker build -f Containerfile -t writ .

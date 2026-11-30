@@ -393,7 +393,10 @@ const server = new Server({
   },
 });
 
-const adminPassword = OPEN ? undefined : seedAdmin();
-if (adminPassword) console.warn(`No accounts yet: created "admin" with password ${adminPassword} (shown only now). Change it: node apps/server/src/auth/users.ts add admin (new password on stdin)`);
+const preset = process.env.ADMIN_PASSWORD;
+let adminPassword: string | undefined;
+try { adminPassword = OPEN ? undefined : seedAdmin(preset); } catch (e) { console.error(`ADMIN_PASSWORD: ${(e as Error).message}`); process.exit(1); }
+if (adminPassword) console.warn(preset ? `No accounts yet: created "admin" with the password in ADMIN_PASSWORD.`
+  : `No accounts yet: created "admin" with password ${adminPassword} (shown only now). Change it: node apps/server/src/auth/users.ts passwd admin (new password on stdin)`);
 await server.listen();
 console.log(`writeditor server on :${PORT}  (ws + /api/papers/:id + /mcp/:id)`);
