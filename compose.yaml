@@ -8,7 +8,6 @@ services:
     build:
       context: .
       dockerfile: Containerfile # docker only looks for "Dockerfile" by default
-      additional_contexts: { rocs: ../rocs, styles: ../styles } # sibling repos, see Containerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8544}
         NEXT_PUBLIC_COLLAB_URL: ${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:8544}
@@ -19,7 +18,16 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8543}
       AGENT_TOKENS: ${AGENT_TOKENS:-}
       MAX_PAPERS: ${MAX_PAPERS:-0}
+      ROCS_URL: http://rocs:8545
     volumes: ["writ-data:/data"]
+    depends_on: [rocs]
+    restart: unless-stopped
+  # LaTeX and PDF export. Built from the rocs repo's master (rocs has no releases); no port published, only writ reaches it.
+  # shortcut: tracks master, so a rebuild picks up any rocs change; pin a tag or commit here once rocs tags releases.
+  rocs:
+    build:
+      context: https://github.com/rash-framework/rocs.git#master
+      dockerfile: service.Containerfile
     restart: unless-stopped
 volumes:
   writ-data:

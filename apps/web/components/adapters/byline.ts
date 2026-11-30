@@ -1,10 +1,10 @@
-// Writ's editor draws a style's byline from the shared RASH byline markup (byline() in @writeditor/styles), the same the PDF uses, for every style listed in BYLINE.
+// Writ's editor draws a style's byline from the shared RASH byline markup (byline() in @rash-framework/styles), the same the PDF uses, for every style listed in BYLINE.
 // The author nodes stay in the page, hidden, for selection; clicking a name selects its node. Nothing here knows which style it is.
 import { NodeSelection } from "prosemirror-state";
 import type { Node as PMNode } from "prosemirror-model";
 import type { Decoration, EditorView, NodeView } from "prosemirror-view";
 import { byline } from "@writeditor/rash";
-import { byline as bylineOf, type BylinePerson } from "@writeditor/styles";
+import { byline as bylineOf, type BylinePerson } from "@rash-framework/styles";
 import { addAuthor } from "@/lib/editor";
 
 type Spec = { sel?: number; date?: string };

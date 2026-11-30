@@ -25,13 +25,6 @@ jobs:
           echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/${f%.tar.xz}/bin:$PATH"
           corepack enable && corepack prepare --activate >/dev/null  # the pnpm version in package.json's packageManager
-      # apps/server and apps/web link ../../../rocs and ../../../styles: separate repos, siblings of this checkout (rocs links ../styles too).
-      # shortcut: their default branch, not a pinned commit; pin a ref here if a release must build against exact versions.
-      - name: Sibling repos
-        run: |
-          for r in styles rocs; do git clone --depth 1 "https://github.com/rash-framework/$r.git" "../$r"; done
-          for r in styles rocs; do (cd "../$r" && pnpm install --frozen-lockfile); done
-          (cd ../styles && pnpm build)  # dist/<style>.css: what rocs prints PDFs with (not in git)
       - run: pnpm install --frozen-lockfile
       - name: Version matches the branch, the changelog and a free tag
         if: github.event_name == 'push'

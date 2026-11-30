@@ -4,11 +4,9 @@ Thanks for helping. Bug reports and ideas: [open an issue](https://github.com/ra
 
 ## Set up
 
-Writ needs Node 24, pnpm (`corepack enable`) and two sibling repos next to this one:
+Writ needs Node 24 and pnpm (`corepack enable`). LaTeX and PDF export also need the rocs service (see README "Develop"):
 
 ```sh
-git clone https://github.com/rash-framework/styles.git ../styles && (cd ../styles && pnpm install && pnpm build)
-git clone https://github.com/rash-framework/rocs.git ../rocs && (cd ../rocs && pnpm install)
 pnpm install
 cp .env.template .env   # optional: ports and addresses
 pnpm dev                # web http://localhost:8543, server :8544; any name signs in

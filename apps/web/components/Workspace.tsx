@@ -19,7 +19,7 @@ import type { Csl } from "@writeditor/rash";
 import RefPicker from "@/components/RefPicker";
 import SharePaper from "@/components/SharePaper";
 import CodeEditor, { lint } from "@/components/CodeEditor";
-import { STYLES, BYLINE, MARKUP, screenCss } from "@writeditor/styles";
+import { STYLES, BYLINE, MARKUP, screenCss } from "@rash-framework/styles";
 type Look = keyof typeof STYLES;
 import { setPrinted } from "@/lib/printed";
 import "katex/dist/katex.min.css";
@@ -1063,5 +1063,5 @@ const MenuItem = ({ onClick, children, disabled, danger, className = "" }: { onC
     className={`truncate rounded-lg px-3 py-1.5 text-left hover:bg-accent-soft disabled:opacity-50 disabled:hover:bg-transparent ${danger ? "text-danger" : ""} ${className}`}>{children}</button>
 );
 
-// The styles this edition offers: every style @writeditor/styles ships with page CSS (LaTeX-only venues stay out).
+// The styles this edition offers: every style @rash-framework/styles ships with page CSS (LaTeX-only venues stay out).
 const SHOWN = Object.keys(STYLES) as Look[];

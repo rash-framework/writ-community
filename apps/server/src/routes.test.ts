@@ -1,5 +1,5 @@
 // The access rules live in the HTTP routes, so test them through a real server process.
-import { existsSync, mkdtempSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -50,10 +50,10 @@ test("reading a paper needs a code, and the code must own it or have it shared",
   assert.equal(await status("/api/papers/ghost", undefined, { headers: { authorization: `Bearer ${AGENT}` } }), 404); // agents can't conjure papers
 });
 
-test("the PDF export needs access to the paper; with Chromium it prints the paper, anonymized on request", { timeout: 120_000 }, async (t) => {
+test("the PDF export needs access to the paper; with rocs running it prints the paper, anonymized on request", { timeout: 120_000 }, async (t) => {
   assert.equal(await status("/api/papers/p1/pdf"), 401);
   assert.equal(await status("/api/papers/p1/pdf", B), 404);
-  if (!process.env.CHROMIUM && !["/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].some(existsSync)) return t.skip("no Chromium: set CHROMIUM to print");
+  if (!process.env.ROCS_URL) return t.skip("no rocs service: set ROCS_URL to print");
   for (const q of ["", "?anon=1"]) {
     const r = await api(`/api/papers/p1/pdf${q}`, A);
     assert.equal(r.status, 200, q);
