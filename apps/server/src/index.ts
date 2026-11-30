@@ -32,13 +32,13 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 // Only the `dev` script sets OPEN_ACCESS; it must never be set in production.
 const OPEN = process.env.OPEN_ACCESS === "1";
-type Who = { key: string; name: string; exp?: number }; // exp: when the session stops being valid (seconds), so open sockets can be closed then
+type Who = { key: string; name: string };
 /** The person behind a credential: a session token from /api/login, or in dev (OPEN) any name. `key` is what ownerOf() hashes into their member id. */
 async function whoIs(cred: unknown): Promise<Who | null> {
   if (typeof cred !== "string" || !cred) return null; // dev accepts any name but still requires one: no name, no access
   if (OPEN) return { key: cred.slice(0, 80), name: cred.slice(0, 80) };
   const s = sessionOf(cred);
-  return s ? { key: s.email, name: s.name, exp: s.exp } : null;
+  return s ? { key: s.email, name: s.name } : null;
 }
 /** The person behind a request: their session (X-Writ-Session) or their editor key (Bearer wred_...). */
 async function personOf(req: IncomingMessage): Promise<{ member: string; name: string } | null> {
@@ -97,7 +97,7 @@ const server = new Server({
   })],
 
   // Token = {"kind"?: "agent", "actor"?: agent name, "code": session token}; a human's name comes from their account.
-  async onAuthenticate({ token, documentName, connectionConfig }): Promise<Actor & { exp?: number }> {
+  async onAuthenticate({ token, documentName, connectionConfig }): Promise<Actor & { code?: string }> {
     let claim: { actor?: unknown; kind?: unknown; code?: unknown } | null = null;
     try { claim = JSON.parse(token); } catch { /* rejected below */ }
     const me = claim && typeof claim === "object" ? await whoIs(claim.code) : null;
@@ -107,17 +107,18 @@ const server = new Server({
     // Humans are who their account says; only agents name themselves (they act on a person's behalf).
     const agent = claim!.kind === "agent";
     connectionConfig.readOnly = !canWrite(documentName, ownerOf(me.key)); // viewers and commenters can read and follow live, not edit
-    return { actor: (agent ? agentName(claim!.actor, displayName(me.name)) : displayName(me.name)).slice(0, 80) || "Anonymous", kind: agent ? "agent" : "human", id: ownerOf(me.key), exp: me.exp };
+    return { actor: (agent ? agentName(claim!.actor, displayName(me.name)) : displayName(me.name)).slice(0, 80) || "Anonymous", kind: agent ? "agent" : "human", id: ownerOf(me.key), code: OPEN ? undefined : String(claim!.code) }; // code: re-checked while the socket is open
   },
 
-  // An open socket was only checked when it connected: end it when the sign-in token expires, so a lapsed or removed account can't keep editing.
+  // An open socket was only checked when it connected: re-check its session, so an expired, signed-out or removed account
+  // (users.ts remove/passwd run in another process and only change the database) can't keep editing.
   async connected({ connection, context }) {
-    if (!context?.exp) return;
-    let t: ReturnType<typeof setTimeout>;
-    const close = () => { console.log(`[session] token expired, closing ${context.actor}`); connection.close({ code: 4401, reason: "Session expired: sign in again" }); };
-    const arm = () => { const ms = context.exp * 1000 - Date.now(); t = setTimeout(ms > 2 ** 31 - 1 ? arm : close, Math.max(0, Math.min(ms, 2 ** 31 - 1))); }; // a timer can't wait longer than ~24.8 days
-    arm();
-    connection.onClose(() => clearTimeout(t));
+    if (!context?.code) return;
+    const t = setInterval(() => {
+      if (sessionOf(context.code)) return;
+      console.log(`[session] ended, closing ${context.actor}`); connection.close({ code: 4401, reason: "Session ended: sign in again" });
+    }, 10_000);
+    connection.onClose(() => clearInterval(t));
   },
 
   // Presence is shown to everyone: pin each client's `user` to its authenticated actor and a palette colour, so a socket cannot inject a name, markup or CSS into other people's cursors.

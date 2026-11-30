@@ -22,6 +22,7 @@ if (cmd === "add" && email) {
   save(email, await password());
   console.log(`Password changed for ${normEmail(email)}: their sessions are signed out`);
 } else if (cmd === "remove" && email) {
+  if (!store.account(normEmail(email))) fail(`No account ${normEmail(email)}`);
   store.removeAccount(normEmail(email), ownerOf(normEmail(email)));
   console.log(`Removed ${normEmail(email)}: sessions ended, keys revoked, papers kept`);
 } else {
