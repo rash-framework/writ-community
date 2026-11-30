@@ -11,8 +11,6 @@ import { shortcuts } from "./shortcuts.ts";
 import * as Y from "yjs";
 import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from "y-prosemirror";
 
-import { toLaTeX } from "rocs";
-const texOf = (doc: any) => toLaTeX(serializeRASH(doc));
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
 const html = (b: string) => `<html><head><title>T</title></head><body><section id="a"><h1>A</h1>${b}</section><section role="doc-bibliography" id="r"><h1>R</h1><ul><li role="doc-biblioentry" id="b1"><p>Maron, Pickle. 2015.</p></li><li role="doc-biblioentry" id="b2"><p>Otis. 2023.</p></li></ul></section></body></html>`;
 const mk = (b: string, plugins: never[] = []) => EditorState.create({ doc: parseRASH(html(b)), plugins });
@@ -24,11 +22,11 @@ const roundTrip = (d: PMNode) => { const h = serializeRASH(d); assert.ok(parseRA
 const select = (s: EditorState, word: string) => sel(s, pos(s.doc, word), pos(s.doc, word, word.length));
 
 for (const [name, tag] of [["strong", "strong"], ["em", "em"], ["underline", "u"], ["strike", "s"], ["code", "code"], ["sup", "sup"], ["sub", "sub"], ["math", 'span role="math"']] as const) {
-  test(`mark ${name}: toggle on/off, round-trip, LaTeX does not throw`, () => {
+  test(`mark ${name}: toggle on/off, round-trip`, () => {
     const s0 = select(mk("<p>hello world again</p>"), "world");
     const on = run(s0, marks[name as keyof typeof marks]);
     assert.match(body(on.s), new RegExp(`hello <${tag}>world</${tag.split(" ")[0]}> again`));
-    roundTrip(on.s.doc); texOf(on.s.doc);
+    roundTrip(on.s.doc);
     const off = run(sel(on.s, on.s.selection.from, on.s.selection.to), marks[name as keyof typeof marks]);
     assert.match(body(off.s), /<p>hello world again<\/p>/);
   });
@@ -40,12 +38,11 @@ test("sup and sub exclude each other", () => {
   assert.match(body(s), /<sub>x2<\/sub>/); assert.doesNotMatch(body(s), /<sup>/);
 });
 
-test("overlapping marks serialize and re-parse equal; LaTeX nests both", () => {
+test("overlapping marks serialize and re-parse equal", () => {
   let s = sel(mk("<p>aaa bbb ccc</p>"), pos(mk("<p>aaa bbb ccc</p>").doc, "aaa"), pos(mk("<p>aaa bbb ccc</p>").doc, "bbb", 3));
   s = run(s, marks.strong).s;
   s = sel(s, pos(s.doc, "bbb"), pos(s.doc, "ccc", 3)); s = run(s, marks.em).s;
   roundTrip(s.doc);
-  const t = texOf(s.doc); assert.match(t, /\\textbf/); assert.match(t, /\\emph/);
 });
 
 test("mark on a selection spanning two paragraphs marks both", () => {
@@ -99,12 +96,11 @@ test("link href with & and quotes round-trips escaped", () => {
   roundTrip(s.doc);
 });
 
-test("insertCite: inserts a linked label, replaces selection, counted by citeCounts, LaTeX \\cite", () => {
+test("insertCite: inserts a linked label, replaces selection, counted by citeCounts", () => {
   let s = sel(mk("<p>as shown </p>"), pos(mk("<p>as shown </p>").doc, "as shown", 8));
   const r = run(s, insertCite("b1", "[1]")); assert.ok(r.ok);
   assert.match(body(r.s), /as shown ?<a href="#b1">\[1\]<\/a>/);
   assert.equal(citeCounts(r.s.doc).get("b1"), 1);
-  assert.match(texOf(r.s.doc), /\\cite\{b1\}/);
   roundTrip(r.s.doc);
   // second cite adjacent: two separate link nodes serialize as two anchors
   const r2 = run(r.s, insertCite("b2", "[2]"));
@@ -116,7 +112,6 @@ test("grouped citation text '(Maron & Pickle, 2015; Otis, 2023)' with two links 
   const s = mk(`<p>(<a href="#b1">Maron &amp; Pickle, 2015</a>; <a href="#b2">Otis, 2023</a>)</p>`);
   roundTrip(s.doc);
   assert.deepEqual([...citeCounts(s.doc)], [["b1", 1], ["b2", 1]]);
-  assert.match(texOf(s.doc), /\\cite\{b1\}.*\\cite\{b2\}/);
 });
 
 test("references/addReference: numbering, ids, empty text refused", () => {
@@ -137,8 +132,6 @@ test("insertFootnote: numbering, reading order, deleting a link sweeps its note 
   s.doc.descendants((n) => { if (n.isText && n.marks.some((m) => m.attrs.href?.startsWith("#fn-"))) labels.push(n.text!); });
   assert.deepEqual(labels, ["1", "2", "3"]);
   roundTrip(s.doc);
-  const tex = texOf(s.doc);
-  assert.ok(tex.indexOf("\\footnote{A}") < tex.indexOf("\\footnote{B}") && tex.indexOf("\\footnote{B}") < tex.indexOf("\\footnote{G}"));
   // delete note 2's link: its note goes and the rest are renumbered 1, 2
   const p2 = pos(s.doc, "2");
   const d = s.apply(s.tr.delete(p2, p2 + 1));

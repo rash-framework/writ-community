@@ -12,8 +12,6 @@ import { ySyncPluginKey } from "y-prosemirror";
 import * as Y from "yjs";
 import { prosemirrorToYXmlFragment } from "y-prosemirror";
 
-import { toLaTeX } from "rocs";
-const texOf = (doc: any) => toLaTeX(serializeRASH(doc));
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
 const sample = readFileSync(new URL(import.meta.resolve("@writeditor/rash/sample.html")), "utf8");
 const fresh = () => EditorState.create({ schema, doc: parseRASH(sample) });
@@ -250,9 +248,6 @@ test("footnotes share one Notes section before the references, numbered in readi
   const kinds = outline(s.doc).filter((i) => i.depth === 0 && i.kind !== "figure").map((i) => i.kind);
   assert.deepEqual(kinds.slice(-2), ["doc-endnotes", "doc-bibliography"]);
   assert.equal(kinds.filter((k) => k === "doc-endnotes").length, 1);
-  const tex = texOf(s.doc);
-  assert.ok(tex.indexOf("\\footnote{Earlier note.}") < tex.indexOf("\\footnote{Later note.}"));
-  assert.ok(!tex.includes("Notes"));
   // the HTML round-trips
   assert.equal(serializeRASH(parseRASH(serializeRASH(s.doc))), serializeRASH(s.doc));
 });
@@ -263,14 +258,13 @@ const inPara = (state: EditorState, word: string) => { // cursor just after `wor
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
 };
 
-test("a listing is a numbered, captioned code block that round-trips and exports to LaTeX", () => {
+test("a listing is a numbered, captioned code block that round-trips", () => {
   let s = apply(inPara(fresh(), "beautiful PDFs"), insertListing);
   s = s.apply(s.tr.insertText("x = 1"));
   assert.ok(outline(s.doc).some((i) => i.kind === "listing" && i.n === 1));
   const html = serializeRASH(s.doc);
   assert.ok(html.includes("<figure") && html.includes("<pre><code>x = 1</code></pre>"));
   assert.equal(serializeRASH(parseRASH(html)), html);
-  assert.ok(texOf(s.doc).includes("\\begin{verbatim}\nx = 1\n\\end{verbatim}"));
 });
 
 test('"/" opens the insert menu on an empty line, follows what is typed, and closes when the cursor leaves it', () => {

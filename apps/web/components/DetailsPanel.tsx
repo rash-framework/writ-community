@@ -5,7 +5,7 @@ import type { EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
 import { byline, headPos, HEAD, headField, withHeadField, CREDIT_ROLES, type HeadField, venueField, withVenueField } from "@writeditor/rash";
 import { selectedAuthor, addAuthor } from "@/lib/editor";
-import { STYLES, type Field } from "@writeditor/styles";
+import { STYLES, type Field } from "@rash-framework/styles";
 type Look = keyof typeof STYLES;
 import Btn from "@/components/Btn";
 import Panel from "@/components/Panel";

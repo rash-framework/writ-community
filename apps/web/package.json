@@ -16,7 +16,7 @@
     "@hocuspocus/provider": "4.9.0",
     "@retorquere/bibtex-parser": "^13.0.15",
     "@writeditor/rash": "workspace:*",
-    "@writeditor/styles": "link:../../../styles",
+    "@rash-framework/styles": "^0.1.0",
     "katex": "0.19.1",
     "next": "16.4.6",
     "prosemirror-commands": "1.7.2",
@@ -41,7 +41,6 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "linkedom": "0.18.15",
-    "rocs": "link:../../../rocs",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2"
   }

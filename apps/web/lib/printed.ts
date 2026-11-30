@@ -1,4 +1,4 @@
-// What a style's PDF markup does to the text (MARKUP in @writeditor/styles), done on the editing page: real small capitals in the title and the abstract heading,
+// What a style's PDF markup does to the text (MARKUP in @rash-framework/styles), done on the editing page: real small capitals in the title and the abstract heading,
 // links boxed by kind (citation, reference, address) and formulas typeset by KaTeX. All decorations: the document, its history and every export are untouched.
 // Off until Workspace turns it on for a style that has PDF markup (setPrinted); the style's own CSS draws the classes (.p-sc, .p-cite, .p-ref, .p-url, .display_formula).
 import katex from "katex";

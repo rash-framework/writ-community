@@ -9,7 +9,7 @@ pnpm workspace (Node >= 24, TypeScript run directly by Node in the server).
 - `apps/web`: Next.js 16 + React 19 + Tailwind 4 (homepage `/`, editor `/editor/:paper`)
 - `apps/server`: Node + Hocuspocus (Yjs collab, attributed change log, REST + MCP for agents, SQLite). `src/auth/`: built-in login, accounts CLI, keys; `src/import/`: LaTeX and DOCX import
 - `packages/rash`: RASH ⇄ ProseMirror schema, outline. Where RASH lacks markup Writ needs: `packages/rash/RASH-GAPS.md`
-- Paper styles (CSS, editor CSS, field schema) live in `rash-framework/styles` (expected at `../styles`, linked from `apps/web`). The compiler (RASH → LaTeX, later PDF/DOCX/XML) is `rash-framework/rocs` (expected at `../rocs`, linked from `apps/server` and `apps/web`). Anything that turns RASH into another format belongs there, not here.
+- Paper styles (CSS, editor CSS, field schema) live in `rash-framework/styles`, installed from npm as `@rash-framework/styles`. The compiler (RASH → LaTeX and PDF, later DOCX/XML) is `rash-framework/rocs`, a separate HTTP service the server calls at `ROCS_URL` (compose builds it from git). Anything that turns RASH into another format belongs there, not here.
 - Ports and addresses come from the root `.env` (see `.env.template`); never hardcode them.
 
 ## Commands
