@@ -7,7 +7,8 @@ services:
   writ:
     build:
       context: .
-      additional_contexts: { compiler: ../compiler, styles: ../styles } # sibling repos, see Containerfile
+      dockerfile: Containerfile # docker only looks for "Dockerfile" by default
+      additional_contexts: { rocs: ../rocs, styles: ../styles } # sibling repos, see Containerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8544}
         NEXT_PUBLIC_COLLAB_URL: ${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:8544}

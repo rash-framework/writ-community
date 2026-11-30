@@ -878,7 +878,7 @@ const bylineChrome = new Plugin<boolean>({
       decos.push(Decoration.widget(pos, (view) => {
         const box = el("span", "", "byline-extra");
         const add = button("+ Add author", "add-btn", () => addAuthor(view.state, view.dispatch));
-        // p-aff (and data-note for the lines that are not affiliations) is the shared name a style's CSS uses; see the writeditor/styles repo.
+        // p-aff (and data-note for the lines that are not affiliations) is the shared name a style's CSS uses; see the rash-framework/styles repo.
         const row = (mark: string, text: string, isNote = false) => { const r = el("span", "", "affiliation p-aff"); if (isNote) r.setAttribute("data-note", ""); r.append(el("sup", mark), text); return r; };
         const when = headField(doc, "date"); // shown by styles that print a date under the authors
         if (when) box.append(el("span", new Date(when + "T00:00").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), "byline-date"));

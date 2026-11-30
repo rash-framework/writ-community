@@ -14,11 +14,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "prosemirror-model": "1.25.12"
+    "prosemirror-model": "1.25.13"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "linkedom": "0.18.14",
+    "@types/node": "26.6.11",
+    "linkedom": "0.18.15",
     "typescript": "7.0.2"
   }
 }

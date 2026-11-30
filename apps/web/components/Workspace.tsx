@@ -17,10 +17,10 @@ import { COLLAB_URL, API_URL, createState, diffReplace, editAs, replaceSection, 
 import { references, citeLabel, insertCites, insertXref, xrefTargets, setXref, pruneUncited, tidyReferences, bibKey } from "@/lib/references";
 import type { Csl } from "@writeditor/rash";
 import RefPicker from "@/components/RefPicker";
-import Preview, { type Look } from "@/components/Preview";
 import SharePaper from "@/components/SharePaper";
 import CodeEditor, { lint } from "@/components/CodeEditor";
 import { STYLES, BYLINE, MARKUP, screenCss } from "@writeditor/styles";
+type Look = keyof typeof STYLES;
 import { setPrinted } from "@/lib/printed";
 import "katex/dist/katex.min.css";
 import { bylineView } from "@/components/adapters/byline";
@@ -122,7 +122,6 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
   const [draft, setDraft] = useState<{ kind: "comment" | "suggest"; text: string; note: string } | null>(null); // the composer card at the top of the Review panel
   useEffect(() => { fetch(`${API_URL}/api/papers`, { headers: { "X-Writ-Session": access } }).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => setPapers(d.papers.filter((p: { archived: boolean }) => !p.archived))).catch(() => {}); }, [access]);
   const { layout, patch, move } = useLayout();
-  const [preview, setPreview] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [mode, setMode] = useState<"visual" | "split">("visual"); // Document (the page) or Split (the page beside code / PDF)
   const [unsynced, setUnsynced] = useState(0);
@@ -134,7 +133,6 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
   useEffect(() => { if (!store.get("writeditor:hint")) setHint(true); }, []);
   const [rvIdx, setRvIdx] = useState(0);
   const [tip, setTip] = useState<{ i: number; x: number; y: number } | null>(null); // the change you clicked, and where
-  const [anon, setAnon] = useState(false); // blind-review view of the preview and the PDF
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((o) => !o); } };
     window.addEventListener("keydown", onKey);
@@ -519,10 +517,16 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
       Escape: () => v.dispatch(v.state.tr.setMeta(slashKey, null)) }[e.key];
     if (act) { e.preventDefault(); e.stopPropagation(); act(); }
   };
-  const download = (ext: string, text: string, type: string) => {
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: `${paper}.${ext}` });
+  const download = (ext: string, body: string | Blob, type: string) => {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type })), download: `${paper}.${ext}` });
     a.click();
     URL.revokeObjectURL(a.href);
+  };
+  // Printed by rocs on the server, in the paper's style; anonymized: no authors and no acknowledgements.
+  const pdf = async (anon: boolean) => {
+    notify("Preparing the PDF…", "info");
+    const r = await fetch(`${API_URL}/api/papers/${paper}/pdf${anon ? "?anon=1" : ""}`, { headers: { "X-Writ-Session": access } }).catch(() => null);
+    if (r?.ok) download("pdf", await r.blob(), "application/pdf"); else notify("PDF export failed");
   };
 
   const sourcePane = () => { const v = viewRef.current; return (
@@ -749,7 +753,8 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     { group: "Help", label: "Keyboard shortcuts", run: () => setKeys(true) },
     { group: "Help", label: "Report an issue", run: () => { location.href = reportIssueHref(location.href); } },
     { group: "Export", label: "RASH (.html)", run: () => download("html", serializeRASH(v.state.doc), "text/html") },
-    { group: "Export", label: "PDF (print to save)", run: () => setPreview(serializeRASH(v.state.doc)) },
+    { group: "Export", label: "PDF", run: () => pdf(false) },
+    { group: "Export", label: "PDF, anonymized (blind review)", run: () => pdf(true) },
   ] : [];
 
   // Figure, table or listing holding the cursor: its properties float next to it instead of sitting in a far panel.
@@ -812,7 +817,8 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
         <Menu primary label={<><Icon d={I.download} /> <span className="max-sm:hidden">Export</span></>} title="Export" disabled={!v}>
           <MenuItem className="sm:hidden" onClick={() => setSharing(true)}>Share…</MenuItem>
           <MenuItem onClick={() => v && download("html", serializeRASH(v.state.doc), "text/html")}>RASH <span className="text-muted">.html</span></MenuItem>
-          <MenuItem onClick={() => v && setPreview(serializeRASH(v.state.doc))}>PDF <span className="text-muted">· {STYLES[template].name} style</span></MenuItem>
+          <MenuItem onClick={() => pdf(false)}>PDF <span className="text-muted">· {STYLES[template].name} style</span></MenuItem>
+          <MenuItem onClick={() => pdf(true)}>PDF <span className="text-muted">· anonymized, for blind review</span></MenuItem>
           <MenuItem onClick={async () => {
             const r = await fetch(`${API_URL}/api/papers/${paper}/latex`, { headers: { "X-Writ-Session": access } }).catch(() => null);
             if (r?.ok) download("tex", await r.text(), "application/x-tex"); else notify("LaTeX export failed");
@@ -853,7 +859,6 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
         onPick={(keys) => run(pick === "cite" ? insertCites(keys, "numeric") : (() => { const t = xrefTargets(v.state.doc).find((x) => String(x.pos) === keys[0])!; return insertXref(t, t.label); })())} />}
       {keys && <ShortcutsHelp onClose={() => { setKeys(false); v?.focus(); }} />}
       {palette && <Palette commands={cmds} onClose={() => { setPalette(false); v?.focus(); }} />}
-      {preview != null && <Preview autoPrint anon={anon} onAnon={setAnon} rash={preview} template={template} onClose={() => { setPreview(null); v?.focus(); }} />}
 
       <main className="grid min-h-0 grid-cols-1 md:grid-rows-[minmax(0,1fr)] max-md:overflow-auto md:grid-cols-[minmax(0,1fr)_var(--sb-right)] lg:grid-cols-[var(--sb-left)_minmax(0,1fr)_var(--sb-right)]">
         <RailDock side="left" layout={layout} patch={patch} move={move} render={panel} tabs={tabs} />
@@ -1058,5 +1063,5 @@ const MenuItem = ({ onClick, children, disabled, danger, className = "" }: { onC
     className={`truncate rounded-lg px-3 py-1.5 text-left hover:bg-accent-soft disabled:opacity-50 disabled:hover:bg-transparent ${danger ? "text-danger" : ""} ${className}`}>{children}</button>
 );
 
-// The styles this edition offers (ids from @writeditor/styles). Community ships RASH only; a style comes back here once the styles repo carries everything it needs.
-const SHOWN: Look[] = ["rash"];
+// The styles this edition offers: every style @writeditor/styles ships with page CSS (LaTeX-only venues stay out).
+const SHOWN = Object.keys(STYLES) as Look[];

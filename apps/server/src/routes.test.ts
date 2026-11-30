@@ -1,5 +1,5 @@
 // The access rules live in the HTTP routes, so test them through a real server process.
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -48,6 +48,17 @@ test("reading a paper needs a code, and the code must own it or have it shared",
   assert.equal(await status("/api/papers/p1/history", B), 404);
   assert.equal(await status("/api/papers/p1", undefined, { headers: { authorization: `Bearer ${AGENT}` } }), 200); // shared agent token
   assert.equal(await status("/api/papers/ghost", undefined, { headers: { authorization: `Bearer ${AGENT}` } }), 404); // agents can't conjure papers
+});
+
+test("the PDF export needs access to the paper; with Chromium it prints the paper, anonymized on request", { timeout: 120_000 }, async (t) => {
+  assert.equal(await status("/api/papers/p1/pdf"), 401);
+  assert.equal(await status("/api/papers/p1/pdf", B), 404);
+  if (!process.env.CHROMIUM && !["/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].some(existsSync)) return t.skip("no Chromium: set CHROMIUM to print");
+  for (const q of ["", "?anon=1"]) {
+    const r = await api(`/api/papers/p1/pdf${q}`, A);
+    assert.equal(r.status, 200, q);
+    assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 5).toString(), "%PDF-", q);
+  }
 });
 
 test("only the owner lists members, adds by username, tags and removes", async () => {

@@ -11,7 +11,7 @@ import { shortcuts } from "./shortcuts.ts";
 import * as Y from "yjs";
 import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from "y-prosemirror";
 
-import { toLaTeX } from "@writeditor/compiler";
+import { toLaTeX } from "rocs";
 const texOf = (doc: any) => toLaTeX(serializeRASH(doc));
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
 const html = (b: string) => `<html><head><title>T</title></head><body><section id="a"><h1>A</h1>${b}</section><section role="doc-bibliography" id="r"><h1>R</h1><ul><li role="doc-biblioentry" id="b1"><p>Maron, Pickle. 2015.</p></li><li role="doc-biblioentry" id="b2"><p>Otis. 2023.</p></li></ul></section></body></html>`;

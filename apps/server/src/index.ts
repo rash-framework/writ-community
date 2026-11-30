@@ -12,7 +12,7 @@ import { login, logout, seedAdmin, sessionOf } from "./auth/login.ts";
 import { handleMcp } from "./mcp.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
-import { TOOLS, toolContext, describeTools, latex } from "./tools.ts";
+import { TOOLS, toolContext, describeTools, latex, pdf } from "./tools.ts";
 import { z } from "zod";
 
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
@@ -340,7 +340,7 @@ const server = new Server({
       throw null;
     }
 
-    const m = url.pathname.match(new RegExp(`^/(api/papers|mcp)/(${PAPER_ID})(?:/(outline|history|latex|sections))?(?:/([^/]+))?$`));
+    const m = url.pathname.match(new RegExp(`^/(api/papers|mcp)/(${PAPER_ID})(?:/(outline|history|latex|pdf|sections))?(?:/([^/]+))?$`));
     if (!m) return; // fall through to Hocuspocus' default response
     const [, area, paper, sub, key] = m;
     try {
@@ -377,6 +377,7 @@ const server = new Server({
         if (!sub) send(res, 200, serializeRASH(doc, notes as any), "text/html; charset=utf-8");
         else if (sub === "outline") send(res, 200, JSON.stringify(outline(doc)), "application/json");
         else if (sub === "latex") send(res, 200, await latex(doc), "application/x-tex");
+        else if (sub === "pdf") send(res, 200, await pdf(doc, url.searchParams.get("anon") === "1"), "application/pdf");
         else if (sub === "sections" && key) {
           const hit = findSection(doc, decodeURIComponent(key));
           if (!hit) throw new HttpError(404, "No such section");

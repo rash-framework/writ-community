@@ -12,7 +12,7 @@ import { ySyncPluginKey } from "y-prosemirror";
 import * as Y from "yjs";
 import { prosemirrorToYXmlFragment } from "y-prosemirror";
 
-import { toLaTeX } from "@writeditor/compiler";
+import { toLaTeX } from "rocs";
 const texOf = (doc: any) => toLaTeX(serializeRASH(doc));
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
 const sample = readFileSync(new URL(import.meta.resolve("@writeditor/rash/sample.html")), "utf8");

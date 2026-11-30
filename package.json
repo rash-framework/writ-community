@@ -8,9 +8,9 @@
     "type": "git",
     "url": "https://github.com/rash-framework/writ-community.git"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=24"
   },

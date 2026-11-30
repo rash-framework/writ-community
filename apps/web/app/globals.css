@@ -36,7 +36,6 @@
 .ProseMirror .byline-extra .affiliation { display: block; font-size: 13px; }
 .ProseMirror .byline-extra .affiliation:first-of-type { margin-top: 6px; }
 .ProseMirror .byline-extra .affiliation sup { margin: 0 3px 0 0; }
-@media print { .pagedjs_page:has(.p-blank) { display: none !important; } }
 @media print { .ProseMirror .add-btn, .ProseMirror .is-empty::before { display: none; } }
 /* The abstract is a grey card; its heading reads as the card's label. */
 .ProseMirror section[role="doc-abstract"] { position: relative; }
@@ -83,29 +82,16 @@
 .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 @keyframes pm-blink { to { visibility: hidden; } }
 
-/* PDF preview (Paged.js): pages as sheets on a desk on screen, bare pages in print. */
-.pdf-preview .pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 28px; }
-.pdf-preview .pagedjs_page { background: #fff; box-shadow: 0 1px 2px rgb(30 20 80 / .08), 0 12px 32px rgb(30 20 80 / .12); border-radius: 2px; }
-
 /* Grouped toolbar boxes (B I U | lists | …) */
 .tb-group { display: flex; align-items: center; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); }
 
 @media print {
-  body:has(.pdf-preview) > :not(.pdf-preview) { display: none !important; }
-  .pdf-preview { position: static !important; background: #fff !important; display: block !important; }
-  .pdf-preview .pdf-scroll { overflow: visible !important; padding: 0 !important; }
-  .pdf-preview .pagedjs_pages { display: block; }
-  .pdf-preview .pagedjs_page { box-shadow: none; border-radius: 0; }
   .no-print { display: none !important; }
   body, main { background: #fff !important; display: block !important; height: auto !important; overflow: visible !important; }
   .paper { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; }
   .ProseMirror .by-remote, .ProseMirror-yjs-cursor { all: unset; }
 }
 
-/* Preview pages: the paragraph the cursor is in, and a hover cue when a click jumps to it in the page. */
-.pdf-scroll .pv-cur { background: rgb(109 79 227 / .12); }
-.pdf-link [data-blk]:hover { background: rgb(109 79 227 / .07); cursor: pointer; }
-@media print { .pdf-scroll .pv-cur, .pdf-link [data-blk]:hover { background: none; } }
 /* In Document the "+ Add ..." chips are a row above the sheet (Workspace); only the plain HTML page keeps them in its margin. */
 [data-chips="above"] .add-btn { display: none; }
 /* HTML page: collapsed subtitle and authors rows share one line, so lift the subtitle's chip above the authors' (the subtitle comes first). */

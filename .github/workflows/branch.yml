@@ -25,12 +25,13 @@ jobs:
           echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/${f%.tar.xz}/bin:$PATH"
           corepack enable && corepack prepare --activate >/dev/null  # the pnpm version in package.json's packageManager
-      # apps/server and apps/web link ../../../compiler and ../../../styles: separate repos, siblings of this checkout.
-      # shortcut: their main branch, not a pinned commit; pin a ref here if a release must build against exact versions.
+      # apps/server and apps/web link ../../../rocs and ../../../styles: separate repos, siblings of this checkout (rocs links ../styles too).
+      # shortcut: their default branch, not a pinned commit; pin a ref here if a release must build against exact versions.
       - name: Sibling repos
         run: |
-          for r in compiler styles; do git clone --depth 1 "https://github.com/rash-framework/$r.git" "../$r"; done
-          for r in compiler styles; do (cd "../$r" && pnpm install --frozen-lockfile); done
+          for r in styles rocs; do git clone --depth 1 "https://github.com/rash-framework/$r.git" "../$r"; done
+          for r in styles rocs; do (cd "../$r" && pnpm install --frozen-lockfile); done
+          (cd ../styles && pnpm build)  # dist/<style>.css: what rocs prints PDFs with (not in git)
       - run: pnpm install --frozen-lockfile
       - name: Version matches the branch, the changelog and a free tag
         if: github.event_name == 'push'
@@ -49,9 +50,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
-      - name: Open the pull request if there is none
+      # One pull request per release branch; its description is the branch's commits, refreshed on every push.
+      # shortcut: the compare API lists at most 250 commits, enough for one release.
+      - name: Open or update the pull request
         run: |
-          if [ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --base main --state open --json number --jq '.[].number')" ]; then
-            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$GITHUB_REF_NAME" --title "v$GITHUB_REF_NAME" --body "Release $GITHUB_REF_NAME. What changed: the top entry of apps/web/lib/changelog.ts. Merging this releases v$GITHUB_REF_NAME."
-          fi
+          r="$GITHUB_REPOSITORY" v="$GITHUB_REF_NAME"
+          { echo "Release $v. Merging this releases v$v."; echo; echo "## Commits"; echo
+            gh api "repos/$r/compare/main...$v" --jq '.commits[] | (.commit.message | split("\n")) as $m
+              | "- `\(.sha[0:7])` \($m[0])" + ($m[1:] | map(select(length > 0) | "\n  " + .) | join(""))'
+          } > body.md
+          n=$(gh pr list --repo "$r" --head "$v" --base main --state open --json number --jq '.[].number')
+          if [ -z "$n" ]; then gh pr create --repo "$r" --base main --head "$v" --title "v$v" --body-file body.md
+          else gh pr edit "$n" --repo "$r" --body-file body.md; fi
         env: { GH_TOKEN: "${{ github.token }}" }
