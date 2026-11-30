@@ -54,17 +54,39 @@ git clone https://github.com/rash-framework/rocs ../rocs && (cd ../rocs && corep
 
 ## Accounts
 
-Writ Community has a built-in login: accounts live in the server's SQLite database (`DB_PATH`), with scrypt-hashed passwords. There is no sign-up page; the server's operator adds people. A fresh database starts with one account, `admin`. Its password is `ADMIN_PASSWORD` from `.env` if set; otherwise a random one that the server prints once on its first start (`podman compose logs writ`). `ADMIN_PASSWORD` is only read then: change the password later with `node apps/server/src/auth/users.ts passwd admin`.
+Writ Community has a built-in login. Accounts live in the server's SQLite database (`DB_PATH`), with scrypt-hashed passwords. There is no sign-up page: whoever runs the server creates every account from the command line. An account is an email (`ada@lab.org`) or a plain username (`admin`); passwords need 8+ characters.
 
-Accounts are an email or a plain username:
+### The first account: admin
+
+A fresh database starts with one account, `admin`:
+
+- **Choose its password:** set `ADMIN_PASSWORD=...` in `.env` before the first start.
+- **Or leave it unset:** the server makes a random one and prints it once. Find it with `docker compose logs writ | grep password`.
+
+`ADMIN_PASSWORD` is read only on that first start, when the database is empty. Changing it later does nothing; use `passwd` (below).
+
+### Add people, change passwords, remove people
+
+With compose, run these in the project folder (`podman compose` works the same):
+
+| To | Run |
+|---|---|
+| Add a person | `docker compose exec writ node apps/server/src/auth/users.ts add ada@lab.org "Ada Lovelace"` |
+| Change a password | `docker compose exec writ node apps/server/src/auth/users.ts passwd ada@lab.org` |
+| Remove a person | `docker compose exec writ node apps/server/src/auth/users.ts remove ada@lab.org` |
+
+`add` and `passwd` then ask for the password: type it, press Enter, then Ctrl-D. It is shown as you type. To avoid that, or from a script, pipe it in with `-T`:
 
 ```sh
-cd apps/server
-node src/auth/users.ts add ada@lab.org "Ada Lovelace"  # type the password (8+ characters), Enter, then Ctrl-D; running it again updates name and password and signs them out
-node src/auth/users.ts passwd ada@lab.org              # a new password only (name kept); signs them out
-printf '%s' 'a long password' | node src/auth/users.ts passwd ada@lab.org   # or pipe it in (in the container: compose exec -T)
-node src/auth/users.ts remove ada@lab.org           # ends their sessions and revokes their keys; their papers stay
+printf '%s' 'a long password' | docker compose exec -T writ node apps/server/src/auth/users.ts passwd ada@lab.org
 ```
+
+- `add` on an existing account updates it: a new password, and the name if you give one (no name keeps the current one).
+- `passwd` changes only the password of an existing account.
+- `add` with a new password, `passwd` and `remove` sign the person out everywhere, and close their open editor tabs within seconds.
+- `remove` also revokes their agent keys. Their papers stay; adding the same email again gives them back.
+
+Without a container (`pnpm dev`, or a server run by hand), run the same commands from `apps/server` as `node src/auth/users.ts ...`, with the same `DB_PATH` as the server.
 
 A sign-in lasts 30 days. Five wrong passwords for one email lock it for 15 minutes. People share papers with each other by email. `MAX_PAPERS` optionally caps papers per person (unset or 0 = no limit).
 
@@ -102,10 +124,9 @@ One image runs both apps: the web app on `WEB_PORT` (8543) and the API/collabora
 ```sh
 cp .env.template .env
 podman compose up --build -d                                             # or: docker compose up --build -d
-podman compose exec writ node apps/server/src/auth/users.ts passwd admin   # new admin password on stdin
 ```
 
-Open http://localhost:8543 and sign in as `admin` with the password the first start prints (`ADMIN_PASSWORD` in `.env` sets it instead; else find it with `podman compose logs writ | grep password`; the `exec` line above replaces it). Without compose:
+Open http://localhost:8543 and sign in as `admin`, with `ADMIN_PASSWORD` from `.env` or the password the first start prints. To add people and change passwords, see [Accounts](#accounts). Without compose:
 
 ```sh
 podman build -t writ .                     # docker: docker build -f Containerfile -t writ .
