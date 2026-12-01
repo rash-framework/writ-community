@@ -61,6 +61,10 @@ export interface Store {
   addSession(hash: string, email: string, expires: number): void;
   session(hash: string, now: number): { email: string; name: string; expires: number } | undefined;
   removeSession(hash: string): void;
+  // people who signed in with Discord (Discord id, account email, Discord username and name), so papers can be shared with them by Discord name
+  setDiscordUser(id: string, email: string, username: string, name: string): void;
+  removeDiscordUser(id: string): void;
+  discordUsers(): { id: string; email: string; username: string; name: string }[]; // only those whose account still exists, by name
 }
 
 // shortcut: one SQLite file; add a Postgres adapter when there is more than one server instance or accounts need it.
@@ -89,6 +93,7 @@ export function sqliteStore(path: string): Store {
     CREATE INDEX IF NOT EXISTS notifications_member ON notifications(member, id);
     CREATE TABLE IF NOT EXISTS accounts (email TEXT PRIMARY KEY, name TEXT NOT NULL, pass TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, email TEXT NOT NULL, username TEXT NOT NULL, name TEXT NOT NULL);
   `);
   try { db.exec("ALTER TABLE versions ADD COLUMN notes TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
   try { db.exec("ALTER TABLE paper_members ADD COLUMN name TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
@@ -162,5 +167,8 @@ export function sqliteStore(path: string): Store {
     addSession(hash, email, expires) { run("DELETE FROM sessions WHERE expires < ?", Date.now()); run("INSERT INTO sessions (hash, email, expires) VALUES (?, ?, ?)", hash, email, expires); },
     session: (hash, now) => one("SELECT s.email, a.name, s.expires FROM sessions s JOIN accounts a ON a.email = s.email WHERE s.hash = ? AND s.expires >= ?", hash, now),
     removeSession: (hash) => run("DELETE FROM sessions WHERE hash = ?", hash),
+    setDiscordUser: (id, email, username, name) => run("INSERT INTO discord_users (id, email, username, name) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, username = excluded.username, name = excluded.name", id, email, username, name),
+    removeDiscordUser: (id) => run("DELETE FROM discord_users WHERE id = ?", id),
+    discordUsers: () => all("SELECT d.id, d.email, d.username, d.name FROM discord_users d JOIN accounts a ON a.email = d.email ORDER BY d.name COLLATE NOCASE"),
   };
 }

@@ -101,6 +101,8 @@ A Discord account signs in to the Writ account with its verified email:
 
 An account created through Discord has no password; `passwd` gives it one.
 
+Once someone has signed in with Discord, papers can be shared with them by Discord name as well as by email: the Share dialog lists every Discord member who has signed in (names only, never their emails), and `@username` or their name, if no one else has it, works in the field too. Someone who left the Discord server drops off the list the next time they try to sign in with Discord; `users.ts remove` takes them off at once.
+
 ## Connect an agent
 
 ```sh

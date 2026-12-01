@@ -9,7 +9,7 @@ import { setDOM, serializeRASH, displayName, outline, findSection, toHTML, ops, 
 import { loadState, storeState, logChange, history, diffStates, saveVersion, versions, versionState, seedIfEmpty, migrateHeader, scrub, agentName, edit, read, listPapers, adoptOrphans, claimPaper, createPaper, hasPaper, canAccess, canWrite, requireWrite, requireComment, addComment, suggestEdit, decideSuggestion, resolveComment, notesOf, deletePaper, addMember, notes, markNotesSeen, members, removeMember, setMeta, ownerOf, store, MAX_PAPERS, HttpError, type Actor } from "./papers.ts";
 import { newAgentKey, agentKeyOwner, newEditorKey, editorKeyOwner } from "./auth/keys.ts";
 import { login, logout, seedAdmin, sessionOf, startSession } from "./auth/login.ts";
-import { DISCORD, discordUrl, discordAccount } from "./auth/discord.ts";
+import { DISCORD, discordUrl, discordAccount, discordMembers, discordEmail } from "./auth/discord.ts";
 import { handleMcp } from "./mcp.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
@@ -48,9 +48,9 @@ async function personOf(req: IncomingMessage): Promise<{ member: string; name: s
   const me = await whoIs(req.headers["x-writ-session"]);
   return me ? { member: ownerOf(me.key), name: me.name } : null;
 }
-/** A person to share a paper with, by the email of their account (in dev, by name). */
+/** A person to share a paper with, by the email of their account or, once they have signed in with Discord, their Discord name (in dev, by name). */
 const findUser = (user: string) => {
-  const a = user && !OPEN ? store.account(user.trim().toLowerCase()) : undefined;
+  const a = user && !OPEN ? store.account(user.trim().toLowerCase()) ?? store.account(discordEmail(user) ?? "") : undefined;
   return a ? { member: ownerOf(a.email), name: a.name } : user && OPEN ? { member: ownerOf(user), name: user } : null;
 };
 // shortcut: an agent token is a trusted-operator credential that can write to any paper, so roles do not bind it; per-paper scoping means personal agent keys (/mcp), which do check roles.
@@ -173,6 +173,15 @@ const server = new Server({
         if (req.method === "GET") send(res, 200, discordUrl(redirect, url.searchParams.get("state") ?? ""));
         else if (req.method === "POST") send(res, 200, JSON.stringify(startSession(await discordAccount(redirect, String(JSON.parse(await readBody(req, 2048) || "{}").code ?? "")))), "application/json");
         else throw new HttpError(405, "Method not allowed");
+      } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
+      throw null;
+    }
+
+    if (url.pathname === "/api/discord/members" && req.method === "GET") { // who the Share dialog offers: Discord members who have signed in, without their emails
+      try {
+        const me = await whoIs(req.headers["x-writ-session"]);
+        if (!me) throw new HttpError(401, "Sign in first");
+        send(res, 200, JSON.stringify(discordMembers(me.key)), "application/json");
       } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
       throw null;
     }
@@ -338,7 +347,7 @@ const server = new Server({
             const parsed = JSON.parse(await readBody(req, 1024) || "{}");
             const user = String(parsed.user ?? "").trim();
             const who = findUser(user);
-            if (!who) throw new HttpError(404, `No user called "${user.slice(0, 40)}"`);
+            if (!who) throw new HttpError(404, `No user called "${user.slice(0, 40)}"${DISCORD ? " (people from Discord can be added once they have signed in to Writ)" : ""}`);
             addMember(mine![1], owner, who.member, who.name, parsed.role, displayName(me.name));
             hp.closeConnections(mine![1]); // a demoted member's open socket was authorised as an editor: they reconnect with the new role
             send(res, 200, "ok");
