@@ -133,6 +133,8 @@ podman build -t writ .                     # docker: docker build -f Containerfi
 podman run -d --name writ -p 8543:8543 -p 8544:8544 -v writ-data:/data --env-file .env writ   # export needs ROCS_URL: a rocs service it can reach
 ```
 
+Ready-made images: `.github/workflows/images.yml` builds `ghcr.io/<owner>/writ` and `ghcr.io/<owner>/writ-rocs` (rocs listens on 8545) on every push to `main`, or by hand (Actions > Images > Run workflow). Set the repository variables `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_COLLAB_URL` to your addresses first: they are baked into the image.
+
 To serve it from a host other than localhost, set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_COLLAB_URL` and `WEB_ORIGIN` in `.env` to the addresses browsers will use, rebuild (the `NEXT_PUBLIC_*` values are baked into the web app; without compose pass them as `--build-arg`), and put it behind HTTPS: the sign-in cookie is `Secure` in production, so plain http only works on localhost. `AGENT_TOKENS` and `MAX_PAPERS` are described in `.env.template`.
 
 ## Contributing
