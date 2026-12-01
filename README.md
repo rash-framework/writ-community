@@ -90,6 +90,17 @@ Without a container (`pnpm dev`, or a server run by hand), run the same commands
 
 A sign-in lasts 30 days. Five wrong passwords for one email lock it for 15 minutes. People share papers with each other by email. `MAX_PAPERS` optionally caps papers per person (unset or 0 = no limit).
 
+### Sign in with Discord
+
+Optional. In the [Discord Developer Portal](https://discord.com/developers/applications), open your application's OAuth2 page: put its client id and secret in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and add the redirect `<WEB_ORIGIN>/login/discord` (the first address in `WEB_ORIGIN`, e.g. `https://your.host/login/discord`). The sign-in page then shows "Sign in with Discord" (not under `pnpm dev`, where any name signs in).
+
+A Discord account signs in to the Writ account with its verified email:
+
+- With `DISCORD_GUILD_ID` (a Discord server's id), only members of that server sign in with Discord, and their account is created on their first sign-in.
+- Without it, Discord signs in only accounts already added with `users.ts`.
+
+An account created through Discord has no password; `passwd` gives it one.
+
 ## Connect an agent
 
 ```sh

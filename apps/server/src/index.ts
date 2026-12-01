@@ -8,7 +8,8 @@ import { parseHTML } from "linkedom";
 import { setDOM, serializeRASH, displayName, outline, findSection, toHTML, ops, PAPER_ID } from "@writeditor/rash";
 import { loadState, storeState, logChange, history, diffStates, saveVersion, versions, versionState, seedIfEmpty, migrateHeader, scrub, agentName, edit, read, listPapers, adoptOrphans, claimPaper, createPaper, hasPaper, canAccess, canWrite, requireWrite, requireComment, addComment, suggestEdit, decideSuggestion, resolveComment, notesOf, deletePaper, addMember, notes, markNotesSeen, members, removeMember, setMeta, ownerOf, store, MAX_PAPERS, HttpError, type Actor } from "./papers.ts";
 import { newAgentKey, agentKeyOwner, newEditorKey, editorKeyOwner } from "./auth/keys.ts";
-import { login, logout, seedAdmin, sessionOf } from "./auth/login.ts";
+import { login, logout, seedAdmin, sessionOf, startSession } from "./auth/login.ts";
+import { DISCORD, discordUrl, discordAccount } from "./auth/discord.ts";
 import { handleMcp } from "./mcp.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
@@ -161,6 +162,18 @@ const server = new Server({
         if (OPEN) { const name = String(email ?? "").trim().slice(0, 80); if (!name) throw new HttpError(401, "Sign in first"); send(res, 200, JSON.stringify({ token: name, name, expires_in: 90 * 86400 }), "application/json"); throw null; } // dev: any name, no password
         send(res, 200, JSON.stringify(login(String(email ?? ""), String(password ?? ""))), "application/json");
       } catch (e) { if (e === null) throw null; send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
+      throw null;
+    }
+
+    // Sign in with Discord (auth/discord.ts), for the web app's /login/discord: GET where to send the browser, POST the code it brings back.
+    // Not in dev (OPEN): there a session is just a name.
+    if (url.pathname === "/api/login/discord" && DISCORD && !OPEN) {
+      try {
+        const redirect = `${WEB_ORIGINS[0]}/login/discord`;
+        if (req.method === "GET") send(res, 200, discordUrl(redirect, url.searchParams.get("state") ?? ""));
+        else if (req.method === "POST") send(res, 200, JSON.stringify(startSession(await discordAccount(redirect, String(JSON.parse(await readBody(req, 2048) || "{}").code ?? "")))), "application/json");
+        else throw new HttpError(405, "Method not allowed");
+      } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
       throw null;
     }
 
