@@ -19,6 +19,9 @@ services:
       AGENT_TOKENS: ${AGENT_TOKENS:-}
       MAX_PAPERS: ${MAX_PAPERS:-0}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
       ROCS_URL: http://rocs:8545
     volumes: ["writ-data:/data"]
     depends_on: [rocs]

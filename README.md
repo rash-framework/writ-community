@@ -90,6 +90,17 @@ Without a container (`pnpm dev`, or a server run by hand), run the same commands
 
 A sign-in lasts 30 days. Five wrong passwords for one email lock it for 15 minutes. People share papers with each other by email. `MAX_PAPERS` optionally caps papers per person (unset or 0 = no limit).
 
+### Sign in with Discord
+
+Optional. In the [Discord Developer Portal](https://discord.com/developers/applications), open your application's OAuth2 page: put its client id and secret in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and add the redirect `<WEB_ORIGIN>/login/discord` (the first address in `WEB_ORIGIN`, e.g. `https://your.host/login/discord`). The sign-in page then shows "Sign in with Discord" (not under `pnpm dev`, where any name signs in).
+
+A Discord account signs in to the Writ account with its verified email:
+
+- With `DISCORD_GUILD_ID` (a Discord server's id), only members of that server sign in with Discord, and their account is created on their first sign-in.
+- Without it, Discord signs in only accounts already added with `users.ts`.
+
+An account created through Discord has no password; `passwd` gives it one.
+
 ## Connect an agent
 
 ```sh
@@ -132,6 +143,8 @@ Open http://localhost:8543 and sign in as `admin`, with `ADMIN_PASSWORD` from `.
 podman build -t writ .                     # docker: docker build -f Containerfile -t writ .
 podman run -d --name writ -p 8543:8543 -p 8544:8544 -v writ-data:/data --env-file .env writ   # export needs ROCS_URL: a rocs service it can reach
 ```
+
+Ready-made images: `.github/workflows/images.yml` builds `ghcr.io/<owner>/writ` and `ghcr.io/<owner>/writ-rocs` (rocs listens on 8545) on every push to `main`, or by hand (Actions > Images > Run workflow). Set the repository variables `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_COLLAB_URL` to your addresses first: they are baked into the image.
 
 To serve it from a host other than localhost, set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_COLLAB_URL` and `WEB_ORIGIN` in `.env` to the addresses browsers will use, rebuild (the `NEXT_PUBLIC_*` values are baked into the web app; without compose pass them as `--build-arg`), and put it behind HTTPS: the sign-in cookie is `Secure` in production, so plain http only works on localhost. `AGENT_TOKENS` and `MAX_PAPERS` are described in `.env.template`.
 
