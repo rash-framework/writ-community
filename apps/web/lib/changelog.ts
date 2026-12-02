@@ -1,5 +1,13 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.9", notes: [
+    "The arXiv style is ready: export a paper as an arXiv PDF or LaTeX through rocs, laid out as PRIMEarxiv (paper styles 0.1.1), with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
+    "The PDF and the LaTeX now match: on the 5 RASH papers, the LaTeX laid out as the browser's PDF has the same page count (3, 4, 4, 11, 17), every word on the same page and 96–100% of its line ends. The table is in the rocs README.",
+    "Sign in with GitHub or ORCID (optional, like Discord): each opens the existing account with the same verified email. ORCID needs that email to be public on the ORCID record.",
+    "Accounts moved from another service keep their password: bcrypt hashes (Supabase and most others) sign in, and become Writ's own on the first right sign-in.",
+    "Extensions: WRIT_EXTENSIONS loads modules that add sign-in services, other imported password formats, routes on a paper, chat models the server runs (listed in the sidebar, no key needed) or history filters, without forking Writ. A missing or failing extension stops the server.",
+    "In Writ Community, compose gives rocs the arXiv class files that can't ship in git from a rash-framework/styles checkout: clone it to ./styles, or point ROCS_STYLES_DIR at one.",
+  ] },
   { version: "0.1.8", notes: [
     "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",
   ] },

@@ -21,6 +21,12 @@ services:
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      ORCID_CLIENT_ID: ${ORCID_CLIENT_ID:-}
+      ORCID_CLIENT_SECRET: ${ORCID_CLIENT_SECRET:-}
+      ORCID_URL: ${ORCID_URL:-https://orcid.org}
+      WRIT_EXTENSIONS: ${WRIT_EXTENSIONS:-}
       ROCS_URL: http://rocs:8545
     volumes: ["writ-data:/data"]
     depends_on: [rocs]
@@ -31,6 +37,11 @@ services:
     build:
       context: https://github.com/rash-framework/rocs.git#master
       dockerfile: service.Containerfile
+    # The LaTeX classes that cannot ship in git or the image (arXiv, CEUR...): a checkout of rash-framework/styles with them in
+    # venues/<id>/latex/class/ (each SOURCE.txt says where to get them). rocs lists what it can compile at GET /styles.
+    environment:
+      ROCS_STYLES: /styles
+    volumes: ["${ROCS_STYLES_DIR:-./styles}:/styles:ro"]
     restart: unless-stopped
 volumes:
   writ-data:

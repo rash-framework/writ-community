@@ -1,6 +1,7 @@
 // Built-in login: accounts live in the server's own database (added with `node src/auth/users.ts add`), passwords hashed with scrypt.
 // A sign-in returns a random session token, stored hashed, that the browser keeps in an httpOnly cookie.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { HttpError, store } from "../papers.ts";
 
 export const SESSION_DAYS = 30;
@@ -11,6 +12,12 @@ const scrypt = (pass: string, salt: string) => scryptSync(pass, salt, 32).toStri
 const DUMMY = `${"0".repeat(32)}:${scrypt("", "0".repeat(32))}`; // an unknown email costs the same scrypt as a wrong password
 
 export const normEmail = (email: string) => email.trim().toLowerCase();
+const OURS = /^[0-9a-f]{32}:[0-9a-f]{64}$/; // salt:scrypt
+/** Password hashes imported from another service: true when `password` matches `stored`. bcrypt (Supabase, most others) is built in;
+ * extensions may add more. Writ never writes these: a matching sign-in replaces the hash with its own. Unknown hashes open nothing. */
+export const PASSWORD_CHECKS: ((password: string, stored: string) => boolean)[] = [
+  (password, stored) => /^\$2[aby]\$\d\d\$/.test(stored) && bcrypt.compareSync(password, stored),
+];
 
 /** Create or update an account; updating it signs out its open sessions. No name keeps the current one. */
 export function addUser(email: string, password: string, name = "") {
@@ -36,13 +43,16 @@ export function login(email: string, password: string, now = Date.now()) {
   const e = normEmail(email);
   const recent = (failures.get(e) ?? []).filter((t) => now - t < 15 * 60_000);
   if (recent.length >= 5) throw new HttpError(429, "Too many attempts. Try again in 15 minutes.");
-  const a = store.account(e);
-  const [salt, hash] = (a?.pass ?? DUMMY).split(":");
-  if (!a || !timingSafeEqual(Buffer.from(scrypt(password, salt), "hex"), Buffer.from(hash, "hex"))) {
+  const a = store.account(e), imported = !!a && !OURS.test(a.pass);
+  const [salt, hash] = (imported ? DUMMY : a?.pass ?? DUMMY).split(":");
+  const scryptOk = timingSafeEqual(Buffer.from(scrypt(password, salt), "hex"), Buffer.from(hash, "hex"));
+  const ok = imported ? PASSWORD_CHECKS.some((check) => check(password, a!.pass)) : !!a && scryptOk;
+  if (!ok || !a) {
     failures.set(e, [...recent, now]);
     throw new HttpError(401, "Wrong username or password.");
   }
   failures.delete(e);
+  if (imported && password.length >= 8) addUser(e, password); // now ours; one under 8 characters keeps the imported hash
   return { ...startSession(e, now), name: a.name };
 }
 

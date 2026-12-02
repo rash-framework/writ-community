@@ -1,13 +1,15 @@
 // The sidebar AI, run from the browser with the person's own key: the key goes straight to the provider, never to Writ, and is not stored.
 // shortcut: bring-your-own-key straight from the browser; move keys server-side once there is an agent gateway.
 import Anthropic from "@anthropic-ai/sdk";
+import { API_URL } from "./urls.ts";
 
-export type Provider = "anthropic" | "openai";
+export type Provider = "anthropic" | "openai" | "server"; // server: a model the Writ server runs (an extension adds it); `model` is its id
 export type Settings = { provider: Provider; model: string; baseUrl: string };
 export type Msg = { role: "user" | "assistant"; text: string };
 export const DEFAULTS: Record<Provider, Settings> = {
   anthropic: { provider: "anthropic", model: "claude-opus-5-5", baseUrl: "" },
   openai: { provider: "openai", model: "gpt-5", baseUrl: "https://api.openai.com/v1" }, // any OpenAI-compatible server: OpenAI, OpenRouter, Ollama, LM Studio
+  server: { provider: "server", model: "", baseUrl: "" },
 };
 
 const SYSTEM = `You are a co-author inside a scholarly HTML editor. Papers use RASH (Research Articles in Simplified HTML):
@@ -49,4 +51,11 @@ export async function ask(s: Settings, key: string, history: Msg[], context: { p
   if (msg.stop_reason === "refusal") throw new Error("The model declined this request.");
   if (msg.stop_reason === "max_tokens") throw new Error("The answer was cut off; try a smaller section.");
   return { raw: msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""), model: msg.model };
+}
+
+/** The same conversation, answered by a model the Writ server runs (it reads the paper itself), with the person's session instead of a key. */
+export async function askServer(paper: string, model: string, session: string, history: Msg[], context: { section: string; instruction: string }, signal?: AbortSignal, f: typeof fetch = fetch) {
+  const r = await f(`${API_URL}/api/papers/${paper}/models/${encodeURIComponent(model)}`, { method: "POST", signal, headers: { "X-Writ-Session": session, "Content-Type": "application/json" }, body: JSON.stringify({ ...context, history }) });
+  if (!r.ok) throw new Error((await r.text().catch(() => "")) || `The server's model answered ${r.status}.`);
+  return await r.json() as { raw: string; model: string };
 }

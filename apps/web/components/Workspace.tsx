@@ -18,6 +18,7 @@ import { references, citeLabel, insertCites, insertXref, xrefTargets, setXref, p
 import type { Csl } from "@writeditor/rash";
 import RefPicker from "@/components/RefPicker";
 import SharePaper from "@/components/SharePaper";
+import ExportDialog from "@/components/ExportDialog";
 import CodeEditor, { lint } from "@/components/CodeEditor";
 import { STYLES, BYLINE, MARKUP, screenCss } from "@rash-framework/styles";
 type Look = keyof typeof STYLES;
@@ -123,6 +124,7 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
   useEffect(() => { fetch(`${API_URL}/api/papers`, { headers: { "X-Writ-Session": access } }).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => setPapers(d.papers.filter((p: { archived: boolean }) => !p.archived))).catch(() => {}); }, [access]);
   const { layout, patch, move } = useLayout();
   const [sharing, setSharing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [mode, setMode] = useState<"visual" | "split">("visual"); // Document (the page) or Split (the page beside code / PDF)
   const [unsynced, setUnsynced] = useState(0);
   const [palette, setPalette] = useState(false);
@@ -522,12 +524,6 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  // Printed by rocs on the server, in the paper's style; anonymized: no authors and no acknowledgements.
-  const pdf = async (anon: boolean) => {
-    notify("Preparing the PDF…", "info");
-    const r = await fetch(`${API_URL}/api/papers/${paper}/pdf${anon ? "?anon=1" : ""}`, { headers: { "X-Writ-Session": access } }).catch(() => null);
-    if (r?.ok) download("pdf", await r.blob(), "application/pdf"); else notify("PDF export failed");
-  };
 
   const sourcePane = () => { const v = viewRef.current; return (
         marked ? (
@@ -752,9 +748,7 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     { group: "Insert", label: "Cross-reference", hint: "Ctrl+Alt+R", run: () => setPick("xref") },
     { group: "Help", label: "Keyboard shortcuts", run: () => setKeys(true) },
     { group: "Help", label: "Report an issue", run: () => { location.href = reportIssueHref(location.href); } },
-    { group: "Export", label: "RASH (.html)", run: () => download("html", serializeRASH(v.state.doc), "text/html") },
-    { group: "Export", label: "PDF", run: () => pdf(false) },
-    { group: "Export", label: "PDF, anonymized (blind review)", run: () => pdf(true) },
+    { group: "Export", label: "Export…", run: () => setExporting(true) },
   ] : [];
 
   // Figure, table or listing holding the cursor: its properties float next to it instead of sitting in a far panel.
@@ -813,17 +807,8 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
               className={`rounded px-2.5 py-1 ${on ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-ink"}`}>{label}</button>;
           })}
         </div>
-        <button type="button" onClick={() => setSharing(true)} title="Share this paper" className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 text-[13px] hover:bg-accent-soft max-sm:hidden"><Icon d={I.share} /> Share</button>
-        <Menu primary label={<><Icon d={I.download} /> <span className="max-sm:hidden">Export</span></>} title="Export" disabled={!v}>
-          <MenuItem className="sm:hidden" onClick={() => setSharing(true)}>Share…</MenuItem>
-          <MenuItem onClick={() => v && download("html", serializeRASH(v.state.doc), "text/html")}>RASH <span className="text-muted">.html</span></MenuItem>
-          <MenuItem onClick={() => pdf(false)}>PDF <span className="text-muted">· {STYLES[template].name} style</span></MenuItem>
-          <MenuItem onClick={() => pdf(true)}>PDF <span className="text-muted">· anonymized, for blind review</span></MenuItem>
-          <MenuItem onClick={async () => {
-            const r = await fetch(`${API_URL}/api/papers/${paper}/latex`, { headers: { "X-Writ-Session": access } }).catch(() => null);
-            if (r?.ok) download("tex", await r.text(), "application/x-tex"); else notify("LaTeX export failed");
-          }}>LaTeX <span className="text-muted">.tex · {STYLES[template].name} style</span></MenuItem>
-        </Menu>
+        <button type="button" onClick={() => setSharing(true)} title="Share this paper" className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 text-[13px] hover:bg-accent-soft"><Icon d={I.share} /> <span className="max-sm:hidden">Share</span></button>
+        <Btn title="Export" disabled={!v} onClick={() => setExporting(true)} className="flex h-8 items-center gap-1.5 bg-brand-purple text-[13px] font-medium text-white hover:!bg-brand-violet"><Icon d={I.download} /> <span className="max-sm:hidden">Export…</span></Btn>
         <Menu title="Account" label={<span className="grid size-6 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold uppercase text-accent">{[...name][0]}</span>}>
           <p className="truncate px-3 py-1.5 text-xs text-muted">{name}</p>
           <MenuItem onClick={() => { const f = Object.assign(document.createElement("form"), { method: "post", action: "/logout" }); document.body.append(f); f.submit(); }}>Sign out</MenuItem>
@@ -853,6 +838,7 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
           className={`ml-auto flex h-[34px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] ${suggesting ? "border-accent bg-accent text-white" : "border-line text-muted hover:text-ink"} ${review?.version ? "opacity-60" : ""}`}><Icon d={I.suggest} size={14} />Suggestion</button>}
       </nav>
       <input ref={pickImage} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden aria-label="Image file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadImage(f); }} />
+      {exporting && v && <ExportDialog current={template} rash={serializeRASH(v.state.doc)} paper={paper} api={API_URL} access={access} download={download} onClose={() => { setExporting(false); v.focus(); }} />}
       {sharing && <SharePaper paper={paper} title={crumb?.[0] ?? ""} code={access} name={name} onClose={() => setSharing(false)} />}
       {pick && v && <RefPicker key={pick} title={pick === "cite" ? "Cite references" : "Cross-reference"} multi={pick === "cite"} onClose={() => { setPick(null); v.focus(); }}
         items={pick === "cite" ? refs.filter((r, i) => refs.findIndex((x) => x.text === r.text) === i).map((r) => ({ key: r.id, label: `[${r.n}]`, text: r.text })) : xrefTargets(v.state.doc).map((t) => ({ key: String(t.pos), label: t.label, text: t.text }))}

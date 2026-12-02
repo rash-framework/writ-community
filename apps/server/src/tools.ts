@@ -5,7 +5,7 @@ import { z } from "zod";
 import { parseHTML } from "linkedom";
 import type { Node as PMNode } from "prosemirror-model";
 import type { Hocuspocus } from "@hocuspocus/server";
-import { serializeRASH, outline, findSection, toHTML, suggestions, threads } from "@writeditor/rash";
+import { serializeRASH, outline, findSection, toHTML, suggestions, threads, anonymize } from "@writeditor/rash";
 import { edit, read, history, notesOf, addComment, suggestInSection, decideSuggestion, resolveComment, type Actor } from "./papers.ts";
 import { HttpError } from "./errors.ts";
 
@@ -18,22 +18,44 @@ async function rocs(path: string, rash: string): Promise<Response> {
   if (r.ok || r.status === 400) return r;
   throw new HttpError(502, `The compiler (rocs) failed: ${r.status}`);
 }
+/** A style id from a request: a bare name, so it cannot add query parameters to the compiler's URL. */
+const styleArg = (s: string) => { if (!/^[a-z][a-z0-9-]{0,31}$/.test(s)) throw new HttpError(400, "Unknown style"); return s; };
+/** The LaTeX styles rocs has, each with whether it compiles to a PDF there ({ id, name, pdf, missing }). Where an install's or an account's
+ *  own set of styles will narrow the list. */
+export async function styles(): Promise<unknown> {
+  const r = await fetch(`${ROCS_URL}/styles`).catch(() => { throw new HttpError(502, "The compiler (rocs) is not reachable"); });
+  if (!r.ok) throw new HttpError(502, `The compiler (rocs) failed: ${r.status}`);
+  return r.json();
+}
 const failed = async (r: Response) => new HttpError(400, await r.text());
 
-/** LaTeX for a paper, in its own style (writ:style, else RASH); a style the compiler lacks is a 400, not a crash. */
-export async function latex(doc: PMNode): Promise<string> {
-  const r = await rocs("/latex", serializeRASH(doc));
+/** Export options: a style other than the paper's own; `anon` drops who wrote it (authors, affiliations, acknowledgements) for blind review. */
+type Out = { style?: string; anon?: boolean };
+/** The paper's RASH as the compiler gets it. */
+function forRocs(doc: PMNode, anon = false, inlineOnly = false) {
+  const page = parseHTML(serializeRASH(doc)).document;
+  if (inlineOnly) page.querySelectorAll("img").forEach((i) => { if (!/^data:/i.test(i.getAttribute("src") ?? "")) i.removeAttribute("src"); }); // a relative path would read the compiler's own files
+  if (anon) anonymize(page);
+  return page.toString();
+}
+
+/** LaTeX for a paper, in `style` or its own (writ:style, else RASH); a style the compiler lacks is a 400, not a crash. */
+export async function latex(doc: PMNode, { style, anon }: Out = {}): Promise<string> {
+  const r = await rocs(`/latex${style ? `?template=${styleArg(style)}` : ""}`, forRocs(doc, anon));
   if (!r.ok) throw await failed(r);
   return r.text();
 }
-/** The paper as a PDF in its own style (a style not offered prints as RASH), printed by rocs; `anon` drops authors and acknowledgements for blind review. */
-export async function pdf(doc: PMNode, anon = false): Promise<Uint8Array> {
-  const page = parseHTML(serializeRASH(doc)).document;
-  page.querySelectorAll("img").forEach((i) => { if (!/^data:/i.test(i.getAttribute("src") ?? "")) i.removeAttribute("src"); }); // only inline images: a relative path would read the compiler's own files
-  if (anon) page.querySelectorAll('meta[name="dc.creator"], [role="doc-acknowledgements"]').forEach((e) => e.remove());
-  const rash = page.toString();
-  let r = await rocs("/pdf", rash);
-  if (r.status === 400) r = await rocs("/pdf?style=rash", rash);
+/** The LaTeX source as a zip (main.tex, class files, figures) with main.pdf compiled from it by rocs; `pdf` is false when it would not compile. */
+export async function latexZip(doc: PMNode, { style, anon }: Out = {}): Promise<{ zip: Uint8Array; pdf: boolean }> {
+  const r = await rocs(`/latex.zip${style ? `?template=${styleArg(style)}` : ""}`, forRocs(doc, anon, true));
+  if (!r.ok) throw await failed(r);
+  return { zip: new Uint8Array(await r.arrayBuffer()), pdf: r.headers.get("X-Rocs-Pdf") === "1" };
+}
+/** The paper as a PDF in `style` or its own (its own, when not offered, prints as RASH), printed by rocs from the style's CSS. */
+export async function pdf(doc: PMNode, { style, anon }: Out = {}): Promise<Uint8Array> {
+  const rash = forRocs(doc, anon, true);
+  let r = await rocs(`/pdf${style ? `?style=${styleArg(style)}` : ""}`, rash);
+  if (r.status === 400 && !style) r = await rocs("/pdf?style=rash", rash); // an explicitly asked style that fails is the caller's error
   if (!r.ok) throw await failed(r);
   return new Uint8Array(await r.arrayBuffer());
 }

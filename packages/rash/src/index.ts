@@ -9,6 +9,7 @@ export * from "./sanitize.ts";
 export * from "./serialize.ts";
 export * from "./suggest.ts";
 export * from "./annotations.ts";
+export { anonymize } from "./anon.ts";
 
 import { HEAD } from "./head.ts";
 

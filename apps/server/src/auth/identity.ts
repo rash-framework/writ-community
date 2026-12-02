@@ -1,11 +1,13 @@
 // Sign in through another service (OAuth2): one IdentityProvider (strategy) per service, registered in PROVIDERS by its URL id (/login/<id>).
 // A provider only says who someone is there and whether they may sign in; this file links them to the Writ account with the same
 // verified email, starts the session, and lists who has signed in so papers can be shared with them by handle.
-// Add a service: write an IdentityProvider next to discord.ts and add it to PROVIDERS. Nothing else changes.
+// Add a service: write an IdentityProvider next to discord.ts and add it to PROVIDERS, or register it from an extension (extensions.ts).
 import { randomBytes } from "node:crypto";
 import { HttpError, store } from "../papers.ts";
 import { addUser, normEmail, startSession } from "./login.ts";
 import { discord } from "./discord.ts";
+import { github } from "./github.ts";
+import { orcid } from "./orcid.ts";
 
 /** Who someone is on another service. `email` must be one the service has verified.
  * `admitted`: true, they may sign in and get an account on their first visit; false, refused; undefined, only accounts already added with users.ts. */
@@ -20,7 +22,7 @@ export interface IdentityProvider {
 }
 
 /** The configured providers (unset env: not listed). */
-export const PROVIDERS = new Map<string, IdentityProvider>(Object.entries({ discord }).filter((e): e is [string, IdentityProvider] => !!e[1]));
+export const PROVIDERS = new Map<string, IdentityProvider>(Object.entries({ discord, github, orcid }).filter((e): e is [string, IdentityProvider] => !!e[1]));
 
 /** A session for whoever `code` identifies at `provider`, else 403. */
 export async function signIn(provider: string, redirect: string, code: string) {
