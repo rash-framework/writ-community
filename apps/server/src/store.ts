@@ -61,6 +61,10 @@ export interface Store {
   addSession(hash: string, email: string, expires: number): void;
   session(hash: string, now: number): { email: string; name: string; expires: number } | undefined;
   removeSession(hash: string): void;
+  // people who signed in through another service (auth/identity.ts): its name, their id and handle there, and their account email
+  setLinkedAccount(provider: string, id: string, email: string, handle: string, name: string): void;
+  removeLinkedAccount(provider: string, id: string): void;
+  linkedAccounts(): { provider: string; id: string; email: string; handle: string; name: string }[]; // only those whose account still exists, by name
 }
 
 // shortcut: one SQLite file; add a Postgres adapter when there is more than one server instance or accounts need it.
@@ -89,7 +93,10 @@ export function sqliteStore(path: string): Store {
     CREATE INDEX IF NOT EXISTS notifications_member ON notifications(member, id);
     CREATE TABLE IF NOT EXISTS accounts (email TEXT PRIMARY KEY, name TEXT NOT NULL, pass TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS linked_accounts (provider TEXT NOT NULL, id TEXT NOT NULL, email TEXT NOT NULL, handle TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (provider, id));
   `);
+  // shortcut: carries over the pre-release discord_users table from the PR's own deployments; drop once those have started once.
+  try { db.exec("INSERT OR IGNORE INTO linked_accounts SELECT 'discord', id, email, username, name FROM discord_users; DROP TABLE discord_users"); } catch { /* no such table */ }
   try { db.exec("ALTER TABLE versions ADD COLUMN notes TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
   try { db.exec("ALTER TABLE paper_members ADD COLUMN name TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
   const all = <T>(sql: string, ...a: any[]) => db.prepare(sql).all(...a) as T[];
@@ -157,10 +164,13 @@ export function sqliteStore(path: string): Store {
     accountCount: () => (one("SELECT COUNT(*) n FROM accounts") as { n: number }).n,
     removeAccount(email, member) {
       run("DELETE FROM accounts WHERE email = ?", email); run("DELETE FROM sessions WHERE email = ?", email);
-      run("DELETE FROM editor_keys WHERE owner = ?", member); run("DELETE FROM paper_keys WHERE owner = ?", member);
+      run("DELETE FROM editor_keys WHERE owner = ?", member); run("DELETE FROM paper_keys WHERE owner = ?", member); run("DELETE FROM linked_accounts WHERE email = ?", email);
     },
     addSession(hash, email, expires) { run("DELETE FROM sessions WHERE expires < ?", Date.now()); run("INSERT INTO sessions (hash, email, expires) VALUES (?, ?, ?)", hash, email, expires); },
     session: (hash, now) => one("SELECT s.email, a.name, s.expires FROM sessions s JOIN accounts a ON a.email = s.email WHERE s.hash = ? AND s.expires >= ?", hash, now),
     removeSession: (hash) => run("DELETE FROM sessions WHERE hash = ?", hash),
+    setLinkedAccount: (provider, id, email, handle, name) => run("INSERT INTO linked_accounts (provider, id, email, handle, name) VALUES (?, ?, ?, ?, ?) ON CONFLICT(provider, id) DO UPDATE SET email = excluded.email, handle = excluded.handle, name = excluded.name", provider, id, email, handle, name),
+    removeLinkedAccount: (provider, id) => run("DELETE FROM linked_accounts WHERE provider = ? AND id = ?", provider, id),
+    linkedAccounts: () => all("SELECT i.provider, i.id, i.email, i.handle, i.name FROM linked_accounts i JOIN accounts a ON a.email = i.email ORDER BY i.name COLLATE NOCASE"),
   };
 }

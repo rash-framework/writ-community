@@ -90,6 +90,19 @@ Without a container (`pnpm dev`, or a server run by hand), run the same commands
 
 A sign-in lasts 30 days. Five wrong passwords for one email lock it for 15 minutes. People share papers with each other by email. `MAX_PAPERS` optionally caps papers per person (unset or 0 = no limit).
 
+### Sign in with Discord
+
+Optional. In the [Discord Developer Portal](https://discord.com/developers/applications), open your application's OAuth2 page: put its client id and secret in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and add the redirect `<WEB_ORIGIN>/login/discord` (the first address in `WEB_ORIGIN`, e.g. `https://your.host/login/discord`). The sign-in page then shows "Sign in with Discord" (not under `pnpm dev`, where any name signs in).
+
+A Discord account signs in to the Writ account with its verified email:
+
+- With `DISCORD_GUILD_ID` (a Discord server's id), only members of that server sign in with Discord, and their account is created on their first sign-in.
+- Without it, Discord signs in only accounts already added with `users.ts`.
+
+An account created through Discord has no password; `passwd` gives it one.
+
+Once someone has signed in with Discord, papers can be shared with them by Discord name as well as by email: the Share dialog lists every Discord member who has signed in (names only, never their emails), and `@username` or their name, if no one else has it, works in the field too. Someone who left the Discord server drops off the list the next time they try to sign in with Discord; `users.ts remove` takes them off at once.
+
 ## Connect an agent
 
 ```sh
@@ -133,7 +146,9 @@ podman build -t writ .                     # docker: docker build -f Containerfi
 podman run -d --name writ -p 8543:8543 -p 8544:8544 -v writ-data:/data --env-file .env writ   # export needs ROCS_URL: a rocs service it can reach
 ```
 
-To serve it from a host other than localhost, set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_COLLAB_URL` and `WEB_ORIGIN` in `.env` to the addresses browsers will use, rebuild (the `NEXT_PUBLIC_*` values are baked into the web app; without compose pass them as `--build-arg`), and put it behind HTTPS: the sign-in cookie is `Secure` in production, so plain http only works on localhost. `AGENT_TOKENS` and `MAX_PAPERS` are described in `.env.template`.
+Ready-made images: `.github/workflows/images.yml` builds `ghcr.io/<owner>/writ` and `ghcr.io/<owner>/writ-rocs` (rocs listens on 8545) on every push to `main`, or by hand (Actions > Images > Run workflow). One image serves any host: the addresses below are set when the container runs.
+
+To serve it from a host other than localhost, set `PUBLIC_API_URL`, `PUBLIC_COLLAB_URL` and `WEB_ORIGIN` in `.env` to the addresses browsers will use and restart (no rebuild: the web app reads them when it starts; the old names `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_COLLAB_URL` still work), and put it behind HTTPS: the sign-in cookie is `Secure` in production, so plain http only works on localhost. `AGENT_TOKENS` and `MAX_PAPERS` are described in `.env.template`.
 
 ## Contributing
 

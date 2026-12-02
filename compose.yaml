@@ -2,23 +2,25 @@
 # Open the web app (http://localhost:8543 by default) and sign in as admin: with ADMIN_PASSWORD from .env, or the password
 # the first start prints (podman compose logs writ). Change it later:
 #   podman compose exec writ node apps/server/src/auth/users.ts passwd admin   (type the password, then Enter)
-# Ports and addresses come from .env; change them there and rebuild.
+# Ports and addresses come from .env; change them there and run up again (no rebuild).
 services:
   writ:
     build:
       context: .
       dockerfile: Containerfile # docker only looks for "Dockerfile" by default
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8544}
-        NEXT_PUBLIC_COLLAB_URL: ${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:8544}
     ports: ["${WEB_PORT:-8543}:${WEB_PORT:-8543}", "${SERVER_PORT:-8544}:${SERVER_PORT:-8544}"]
     environment:
       WEB_PORT: ${WEB_PORT:-8543}
       SERVER_PORT: ${SERVER_PORT:-8544}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8543}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-${NEXT_PUBLIC_API_URL:-http://localhost:8544}} # NEXT_PUBLIC_*: the old names
+      PUBLIC_COLLAB_URL: ${PUBLIC_COLLAB_URL:-${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:8544}}
       AGENT_TOKENS: ${AGENT_TOKENS:-}
       MAX_PAPERS: ${MAX_PAPERS:-0}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
       ROCS_URL: http://rocs:8545
     volumes: ["writ-data:/data"]
     depends_on: [rocs]

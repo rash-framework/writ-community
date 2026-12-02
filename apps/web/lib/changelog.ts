@@ -1,5 +1,17 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.8", notes: [
+    "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",
+  ] },
+  { version: "0.1.7", notes: [
+    "Papers shared with you now show in All papers, next to your own and marked Shared; My papers lists only yours. Before, they were only under Shared with you, easy to miss on a phone.",
+    "The Uncategorized view is titled Uncategorized, not All papers.",
+  ] },
+  { version: "0.1.6", notes: [
+    "Sign in with Discord (optional): with DISCORD_GUILD_ID, members of that Discord server get an account on their first sign-in; without it, Discord opens the accounts already added with users.ts.",
+    "Share a paper with a Discord member by name: the Share dialog lists everyone who has signed in with Discord, and @username works in the field too.",
+    "A GitHub workflow builds the writ and rocs container images and pushes them to the GitHub Container Registry.",
+  ] },
   { version: "0.1.5", notes: [
     "ADMIN_PASSWORD in .env sets the admin password on the first start, instead of a random one printed in the logs.",
     "Removing an account or changing its password now also closes its open editor tabs within seconds; before, they could keep editing until the session expired (30 days). users.ts remove refuses an unknown account instead of reporting it removed.",

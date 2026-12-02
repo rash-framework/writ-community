@@ -1,0 +1,38 @@
+# Builds the container images and pushes them to the GitHub Container Registry: ghcr.io/<owner>/writ and ghcr.io/<owner>/writ-rocs.
+# Runs on every push to main (tags: latest, the package.json version, sha-<commit>) and by hand on any branch (Actions > Images > Run workflow; tag: sha-<commit>).
+# One image for any host: addresses and everything else are set when the container runs (.env.template).
+name: Images
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      # No third-party actions (`uses:`), like the other workflows: plain git and docker.
+      - name: Check out this commit
+        run: |
+          git init -q . && git fetch -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Sign in to ghcr.io
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Writ
+        run: |
+          img="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/writ" sha="sha-${GITHUB_SHA::7}"
+          docker build -f Containerfile -t "$img:$sha" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            docker tag "$img:$sha" "$img:latest"
+            docker tag "$img:$sha" "$img:$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' package.json | head -1)"
+          fi
+          docker push --all-tags "$img"
+      # The LaTeX and PDF compiler, from the rocs repository's master like compose.yaml (rocs has no releases).
+      - name: rocs
+        run: |
+          img="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/writ-rocs"
+          docker build -f service.Containerfile -t "$img:latest" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "https://github.com/rash-framework/rocs.git#master"
+          docker push "$img:latest"

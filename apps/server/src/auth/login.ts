@@ -43,9 +43,14 @@ export function login(email: string, password: string, now = Date.now()) {
     throw new HttpError(401, "Wrong username or password.");
   }
   failures.delete(e);
+  return { ...startSession(e, now), name: a.name };
+}
+
+/** A new session for an account (password, or another service through auth/identity.ts): a random token, stored hashed. */
+export function startSession(email: string, now = Date.now()) {
   const token = `wses_${randomBytes(24).toString("base64url")}`, expires = now + SESSION_DAYS * 864e5;
-  store.addSession(tokenHash(token), e, expires);
-  return { token, name: a.name, expires_in: Math.floor((expires - now) / 1000) };
+  store.addSession(tokenHash(token), email, expires);
+  return { token, expires_in: Math.floor((expires - now) / 1000) };
 }
 
 /** Who a session token belongs to, or undefined (unknown, expired, or the account was removed). */

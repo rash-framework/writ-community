@@ -3,11 +3,14 @@ import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/urls";
 
 type Member = { id: string; name: string; role?: string };
+type Person = { provider: string; handle: string; name: string }; // signed in through another service (Discord, ...)
 
-/** Who can open a paper: add people by email, remove them. Used from the papers list and the editor header. */
+/** Who can open a paper: add people by email or by their handle on a service they signed in with (a list of them), remove them. Used from the papers list and the editor header. */
 export default function SharePaper({ paper, title, code, name, onClose, onChange }: { paper: string; title: string; code: string; name: string; onClose: () => void; onChange?: (sharing: boolean) => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [who, setWho] = useState("");
+  const [people, setPeople] = useState<Person[]>([]);
+  const [listOpen, setListOpen] = useState(true); // the input has focus when the dialog opens
   const [role, setRole] = useState("editor");
   const [err, setErr] = useState("");
   const call = (path: string, method: string, body?: object) =>
@@ -20,6 +23,9 @@ export default function SharePaper({ paper, title, code, name, onClose, onChange
     setMembers(m); setErr(""); onChange?.(m.length > 0);
   };
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void fetch(`${API_URL}/api/people`, { headers: { "X-Writ-Session": code } }).then((r) => r.ok ? r.json() : []).then(setPeople).catch(() => {}); }, [code]);
+  const q = who.trim().replace(/^@/, "").toLowerCase();
+  const offered = people.filter((p) => p.handle.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
   const add = async () => {
     if (!who.trim()) return;
     const r = await call("", "POST", { user: who.trim(), role });
@@ -35,7 +41,16 @@ export default function SharePaper({ paper, title, code, name, onClose, onChange
       <div role="dialog" aria-modal="true" aria-label="Share paper" onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-lg border border-line bg-surface p-5 text-ink shadow-xl">
         <h2 className="font-display text-lg font-bold">Paper with:</h2>
         <form onSubmit={(e) => { e.preventDefault(); void add(); }} className="flex gap-2">
-          <input value={who} onChange={(e) => setWho(e.target.value)} type="email" placeholder="Add by email" aria-label="Email" autoComplete="off" autoFocus className="h-9 min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-sm" />
+          <div className="relative min-w-0 flex-1">
+            <input value={who} onChange={(e) => { setWho(e.target.value); setListOpen(true); }} onFocus={() => setListOpen(true)} onBlur={() => setListOpen(false)} type="text" placeholder={people.length ? "Add by email or name" : "Add by email"} aria-label={people.length ? "Email or name" : "Email"} autoComplete="off" autoFocus className="h-9 w-full rounded-md border border-line bg-bg px-2 text-sm" />
+            {listOpen && offered.length > 0 && (
+              <ul role="listbox" aria-label="People" className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto rounded-md border border-line bg-surface py-1 text-sm shadow-lg">
+                {offered.map((p) => (
+                  <li key={`${p.provider}:${p.handle}`} role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => { setWho(`@${p.handle}`); setListOpen(false); }} className="cursor-pointer truncate px-2 py-1.5 hover:bg-accent-soft">{p.name} <span className="text-muted">@{p.handle} · {p.provider}</span></li>
+                ))}
+              </ul>
+            )}
+          </div>
           <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role" className="h-9 rounded-md border border-line bg-bg px-1 text-sm"><option value="editor">Editor</option><option value="viewer">Viewer</option></select>
           <button className="h-9 rounded-md bg-accent px-3 text-sm font-semibold text-white">Add</button>
         </form>

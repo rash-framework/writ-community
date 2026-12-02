@@ -9,6 +9,7 @@ import { setDOM, serializeRASH, displayName, outline, findSection, toHTML, ops, 
 import { loadState, storeState, logChange, history, diffStates, saveVersion, versions, versionState, seedIfEmpty, migrateHeader, scrub, agentName, edit, read, listPapers, adoptOrphans, claimPaper, createPaper, hasPaper, canAccess, canWrite, requireWrite, requireComment, addComment, suggestEdit, decideSuggestion, resolveComment, notesOf, deletePaper, addMember, notes, markNotesSeen, members, removeMember, setMeta, ownerOf, store, MAX_PAPERS, HttpError, type Actor } from "./papers.ts";
 import { newAgentKey, agentKeyOwner, newEditorKey, editorKeyOwner } from "./auth/keys.ts";
 import { login, logout, seedAdmin, sessionOf } from "./auth/login.ts";
+import { PROVIDERS, signIn, people, emailOf } from "./auth/identity.ts";
 import { handleMcp } from "./mcp.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
@@ -47,9 +48,9 @@ async function personOf(req: IncomingMessage): Promise<{ member: string; name: s
   const me = await whoIs(req.headers["x-writ-session"]);
   return me ? { member: ownerOf(me.key), name: me.name } : null;
 }
-/** A person to share a paper with, by the email of their account (in dev, by name). */
+/** A person to share a paper with, by the email of their account or, once they have signed in through another service, their handle there (in dev, by name). */
 const findUser = (user: string) => {
-  const a = user && !OPEN ? store.account(user.trim().toLowerCase()) : undefined;
+  const a = user && !OPEN ? store.account(user.trim().toLowerCase()) ?? store.account(emailOf(user) ?? "") : undefined;
   return a ? { member: ownerOf(a.email), name: a.name } : user && OPEN ? { member: ownerOf(user), name: user } : null;
 };
 // shortcut: an agent token is a trusted-operator credential that can write to any paper, so roles do not bind it; per-paper scoping means personal agent keys (/mcp), which do check roles.
@@ -161,6 +162,34 @@ const server = new Server({
         if (OPEN) { const name = String(email ?? "").trim().slice(0, 80); if (!name) throw new HttpError(401, "Sign in first"); send(res, 200, JSON.stringify({ token: name, name, expires_in: 90 * 86400 }), "application/json"); throw null; } // dev: any name, no password
         send(res, 200, JSON.stringify(login(String(email ?? ""), String(password ?? ""))), "application/json");
       } catch (e) { if (e === null) throw null; send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
+      throw null;
+    }
+
+    // Sign in through another service (auth/identity.ts), for the web app's /login/<provider>. GET /api/login: the services on offer;
+    // GET /api/login/<provider>: where to send the browser; POST: the code it brings back. None in dev (OPEN): there a session is just a name.
+    if (url.pathname === "/api/login" && req.method === "GET") {
+      send(res, 200, JSON.stringify(OPEN ? [] : [...PROVIDERS].map(([id, p]) => ({ id, label: p.label }))), "application/json");
+      throw null;
+    }
+    const lp = OPEN ? null : url.pathname.match(/^\/api\/login\/([a-z]+)$/);
+    if (lp) {
+      try {
+        const provider = PROVIDERS.get(lp[1]);
+        if (!provider) throw new HttpError(404, "No such sign-in");
+        const redirect = `${WEB_ORIGINS[0]}/login/${lp![1]}`;
+        if (req.method === "GET") send(res, 200, provider.authorizeUrl(redirect, url.searchParams.get("state") ?? ""));
+        else if (req.method === "POST") send(res, 200, JSON.stringify(await signIn(lp![1], redirect, String(JSON.parse(await readBody(req, 2048) || "{}").code ?? ""))), "application/json");
+        else throw new HttpError(405, "Method not allowed");
+      } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
+      throw null;
+    }
+
+    if (url.pathname === "/api/people" && req.method === "GET") { // who the Share dialog offers: people who signed in through another service, without their emails
+      try {
+        const me = await whoIs(req.headers["x-writ-session"]);
+        if (!me) throw new HttpError(401, "Sign in first");
+        send(res, 200, JSON.stringify(people(me.key)), "application/json");
+      } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
       throw null;
     }
 
@@ -325,7 +354,7 @@ const server = new Server({
             const parsed = JSON.parse(await readBody(req, 1024) || "{}");
             const user = String(parsed.user ?? "").trim();
             const who = findUser(user);
-            if (!who) throw new HttpError(404, `No user called "${user.slice(0, 40)}"`);
+            if (!who) throw new HttpError(404, `No user called "${user.slice(0, 40)}"${PROVIDERS.size ? ` (people from ${[...PROVIDERS.values()].map((p) => p.label).join(", ")} can be added once they have signed in to Writ)` : ""}`);
             addMember(mine![1], owner, who.member, who.name, parsed.role, displayName(me.name));
             hp.closeConnections(mine![1]); // a demoted member's open socket was authorised as an editor: they reconnect with the new role
             send(res, 200, "ok");
