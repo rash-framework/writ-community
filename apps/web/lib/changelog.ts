@@ -1,5 +1,8 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.9", notes: [
+    "The rocs image is now built and published by the rocs repository (ghcr.io/rash-framework/rocs); Writ's image workflow builds only Writ.",
+  ] },
   { version: "0.1.8", notes: [
     "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",
   ] },
