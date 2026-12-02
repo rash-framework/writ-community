@@ -1,13 +1,9 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   { version: "0.1.9", notes: [
-    "The rocs image is now built and published by the rocs repository (ghcr.io/rash-framework/rocs); Writ's image workflow builds only Writ.",
-    "A new Export dialog: tick RASH, PDF or both, optionally blind for review, with a preview of each. The PDF can use any style rocs offers, for that export only; the paper's own style is unchanged.",
-    "RASH export is a zip the browser shows on its own: index.html with RASH's viewer and every figure as a file under img/.",
-    "LaTeX export is a zip with main.tex, its class files and figures, plus main.pdf when rocs can compile it.",
-    "Blind for review strips authors, emails, ORCIDs, affiliations and acknowledgements, the same way in every format.",
-    "compose mounts a rash-framework/styles checkout into rocs (ROCS_STYLES_DIR) for the LaTeX classes that can't ship in git (arXiv, CEUR, Cambridge).",
-    "Paper styles 0.1.1 (@rash-framework/styles): the arXiv style's PDF follows the PRIMEarxiv spacing, with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
+    "The arXiv style is ready: export a paper as an arXiv PDF or LaTeX through rocs, laid out as PRIMEarxiv (paper styles 0.1.1), with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
+    "The PDF and the LaTeX now match: on the 5 RASH papers, the LaTeX laid out as the browser's PDF has the same page count (3, 4, 4, 11, 17), every word on the same page and 96–100% of its line ends. The table is in the rocs README.",
+    "In Writ Community, compose gives rocs the arXiv class files that can't ship in git from a rash-framework/styles checkout: clone it to ./styles, or point ROCS_STYLES_DIR at one.",
   ] },
   { version: "0.1.8", notes: [
     "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",
