@@ -13,7 +13,7 @@ import { PROVIDERS, signIn, people, emailOf } from "./auth/identity.ts";
 import { handleMcp } from "./mcp.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
-import { TOOLS, toolContext, describeTools, latex, pdf } from "./tools.ts";
+import { TOOLS, toolContext, describeTools, latex, latexZip, pdf, styles } from "./tools.ts";
 import { z } from "zod";
 
 setDOM(parseHTML("<!doctype html><html><body></body></html>"));
@@ -152,6 +152,7 @@ const server = new Server({
     res.setHeader("Access-Control-Allow-Origin", WEB_ORIGINS.includes(origin) ? origin : WEB_ORIGINS[0]);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Actor, X-Writ-Session, Mcp-Session-Id, Mcp-Protocol-Version");
+    res.setHeader("Access-Control-Expose-Headers", "X-Rocs-Pdf"); // whether a LaTeX zip holds its compiled PDF
     res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, PATCH, DELETE, OPTIONS");
     if (req.method === "OPTIONS") { res.writeHead(204).end(); throw null; }
 
@@ -215,6 +216,12 @@ const server = new Server({
 
     if (url.pathname === "/api/ops" && req.method === "GET") { // what can be done to a paper, with JSON Schemas
       send(res, 200, JSON.stringify(describeTools()), "application/json");
+      throw null;
+    }
+
+    if (url.pathname === "/api/styles" && req.method === "GET") { // the export styles, from rocs: which compile to a PDF
+      try { send(res, 200, JSON.stringify(await styles()), "application/json"); }
+      catch (e) { send(res, e instanceof HttpError ? e.status : 502, e instanceof HttpError ? e.message : "Bad gateway"); }
       throw null;
     }
 
@@ -406,8 +413,12 @@ const server = new Server({
         await conn.disconnect();
         if (!sub) send(res, 200, serializeRASH(doc, notes as any), "text/html; charset=utf-8");
         else if (sub === "outline") send(res, 200, JSON.stringify(outline(doc)), "application/json");
-        else if (sub === "latex") send(res, 200, await latex(doc), "application/x-tex");
-        else if (sub === "pdf") send(res, 200, await pdf(doc, url.searchParams.get("anon") === "1"), "application/pdf");
+        else if (sub === "latex" || sub === "pdf") {
+          const out = { style: url.searchParams.get("style") ?? undefined, anon: url.searchParams.get("anon") === "1" };
+          if (sub === "pdf") send(res, 200, await pdf(doc, out), "application/pdf");
+          else if (url.searchParams.get("zip") !== "1") send(res, 200, await latex(doc, out), "application/x-tex");
+          else { const { zip, pdf: built } = await latexZip(doc, out); res.setHeader("X-Rocs-Pdf", built ? "1" : "0"); send(res, 200, zip, "application/zip"); }
+        }
         else if (sub === "sections" && key) {
           const hit = findSection(doc, decodeURIComponent(key));
           if (!hit) throw new HttpError(404, "No such section");

@@ -158,3 +158,6 @@ next-env.d.ts
 # personal agent instructions
 CLAUDE.local.md
 .claude/
+
+# compose: the styles checkout mounted into rocs (ROCS_STYLES_DIR)
+/styles/

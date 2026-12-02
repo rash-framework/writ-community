@@ -31,6 +31,11 @@ services:
     build:
       context: https://github.com/rash-framework/rocs.git#master
       dockerfile: service.Containerfile
+    # The LaTeX classes that cannot ship in git or the image (arXiv, CEUR...): a checkout of rash-framework/styles with them in
+    # venues/<id>/latex/class/ (each SOURCE.txt says where to get them). rocs lists what it can compile at GET /styles.
+    environment:
+      ROCS_STYLES: /styles
+    volumes: ["${ROCS_STYLES_DIR:-./styles}:/styles:ro"]
     restart: unless-stopped
 volumes:
   writ-data:
