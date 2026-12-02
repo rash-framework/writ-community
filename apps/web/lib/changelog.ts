@@ -7,6 +7,7 @@ export const CHANGELOG: { version: string; notes: string[] }[] = [
     "LaTeX export is a zip with main.tex, its class files and figures, plus main.pdf when rocs can compile it.",
     "Blind for review strips authors, emails, ORCIDs, affiliations and acknowledgements, the same way in every format.",
     "compose mounts a rash-framework/styles checkout into rocs (ROCS_STYLES_DIR) for the LaTeX classes that can't ship in git (arXiv, CEUR, Cambridge).",
+    "Paper styles 0.1.1 (@rash-framework/styles): the arXiv style's PDF follows the PRIMEarxiv spacing, with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
   ] },
   { version: "0.1.8", notes: [
     "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",

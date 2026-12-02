@@ -5,4 +5,4 @@ allowBuilds:
   core-js: false
   es5-ext: false
 minimumReleaseAgeExclude:
-  - '@rash-framework/styles@0.1.0'
+  - '@rash-framework/styles@0.1.0 || 0.1.1'

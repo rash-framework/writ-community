@@ -14,9 +14,9 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
     "@hocuspocus/provider": "4.9.0",
+    "@rash-framework/styles": "^0.1.1",
     "@retorquere/bibtex-parser": "^13.0.15",
     "@writeditor/rash": "workspace:*",
-    "@rash-framework/styles": "^0.1.0",
     "katex": "0.19.1",
     "next": "16.4.6",
     "prosemirror-commands": "1.7.2",

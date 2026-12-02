@@ -248,8 +248,8 @@ importers:
         specifier: 4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@rash-framework/styles':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
       '@retorquere/bibtex-parser':
         specifier: ^13.0.15
         version: 13.0.15
@@ -648,8 +648,8 @@ packages:
   '@pomgui/deep@3.0.4':
     resolution: {integrity: sha512-XCAbJPSP+Y6SZiuhRAxjX29mlMMB9j1BQ9lCuXUMsJpgjj8odN7VIiWqOcQdmDu6iYFgcylHv6F9ZbACmyIFyQ==}
 
-  '@rash-framework/styles@0.1.0':
-    resolution: {integrity: sha512-ioOVLX6+sxDSrUhzaXVVdYCp/QplgH59YPXnaQz4T+2118fGd0heY6jEzAaFTrDJgfj9Il686qSqESH+bJYGQg==}
+  '@rash-framework/styles@0.1.1':
+    resolution: {integrity: sha512-pdvysAB9uZkx4L3HHM8NyBDYuC+jkLyr1wGN50QwjMAEiNqrH+GF/IA5hnMxty7WaOB1mFElRohy1hhEQhRbOQ==}
 
   '@retorquere/bibtex-parser@13.0.15':
     resolution: {integrity: sha512-MriwzL6O6NDBMZy6H5Et4Q2tZC0hFbgD+iMewxnGlBmuHQY4tmEeACe9vjLdjk7UeLzsoTZpsp5loz2N/KnQ8w==}
@@ -2030,7 +2030,7 @@ snapshots:
 
   '@pomgui/deep@3.0.4': {}
 
-  '@rash-framework/styles@0.1.0': {}
+  '@rash-framework/styles@0.1.1': {}
 
   '@retorquere/bibtex-parser@13.0.15':
     dependencies:
