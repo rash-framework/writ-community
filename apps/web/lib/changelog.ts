@@ -1,5 +1,9 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.7", notes: [
+    "Papers shared with you now show in All papers, next to your own and marked Shared; My papers lists only yours. Before, they were only under Shared with you, easy to miss on a phone.",
+    "The Uncategorized view is titled Uncategorized, not All papers.",
+  ] },
   { version: "0.1.6", notes: [
     "Sign in with Discord (optional): with DISCORD_GUILD_ID, members of that Discord server get an account on their first sign-in; without it, Discord opens the accounts already added with users.ts.",
     "Share a paper with a Discord member by name: the Share dialog lists everyone who has signed in with Discord, and @username works in the field too.",
