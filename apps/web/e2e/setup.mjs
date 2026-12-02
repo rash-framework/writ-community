@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { launch } from "./cdp.mjs";
 // Run against `pnpm dev` (OPEN_ACCESS: the name is the session); ports from the root .env, as the dev servers use them.
-export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8544", WEB = `http://localhost:${process.env.WEB_PORT ?? 8543}`;
+export const API = process.env.PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8544", WEB = `http://localhost:${process.env.WEB_PORT ?? 8543}`;
 export const CODES = { Alice: "Alice", Bob: "Bob" };
 const H = (c) => ({ "x-writ-session": c, "content-type": "text/html" });
 export const sample = () => readFileSync(new URL(import.meta.resolve("@writeditor/rash/sample.html")), "utf8");

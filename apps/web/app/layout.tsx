@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { Inter, Montserrat, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Toasts from "@/components/Toasts";
+import { API_URL, COLLAB_URL } from "@/lib/urls";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif4", style: ["normal", "italic"] });
@@ -17,7 +18,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined; // set by proxy.ts: our one inline script carries it
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${serif.variable} ${mono.variable} ${display.variable}`}>
+    // data-writ-api / data-writ-collab: where the browser reaches the server, from this server's env (lib/urls.ts)
+    <html lang="en" suppressHydrationWarning data-writ-api={API_URL} data-writ-collab={COLLAB_URL} className={`${inter.variable} ${serif.variable} ${mono.variable} ${display.variable}`}>
       <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: 'try{var t=localStorage.getItem("writ-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}' }} /></head>
       <body className="font-sans antialiased">{children}<Toasts /></body>
     </html>
