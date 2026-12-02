@@ -17,12 +17,13 @@ const ago = (t: number) => {
 // A tag's colour comes from its name, so there is nothing to store or pick.
 const HUES = ["#6d4fe3", "#2cc9ad", "#e0564a", "#d99a00", "#3b82f6", "#d6409f"];
 const hue = (t: string) => HUES[[...t].reduce((h, c) => h + c.charCodeAt(0), 0) % HUES.length];
-type View = "inbox" | "all" | "archive" | "shared" | "none" | { tag: string };
+type View = "inbox" | "all" | "mine" | "archive" | "shared" | "none" | { tag: string }; // all: yours and shared with you; mine: yours only
 // Lucide icons (ISC licence, free for commercial use): stroke is currentColor, so they take any text colour.
 const ICONS = {
   inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
   share: <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></>,
   file: <><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /></>,
+  files: <><path d="M20 7h-3a2 2 0 0 1-2-2V2" /><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z" /><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8" /></>,
   archive: <><rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
   version: <><circle cx="12" cy="12" r="3" /><line x1="3" x2="9" y1="12" y2="12" /><line x1="15" x2="21" y1="12" y2="12" /></>,
@@ -101,7 +102,7 @@ export default function Papers({ papers: initial, max, code, name }: { papers: P
   const mine = papers.filter((p) => !p.shared);
   const live = mine.filter((p) => !p.archived);
   const tags = [...new Set(live.flatMap((p) => p.tags))].sort();
-  const inView = (p: PaperRow) => view === "inbox" ? false : view === "shared" ? p.shared : p.shared ? false : view === "archive" ? p.archived : !p.archived && (view === "all" || (view === "none" ? !p.tags.length : p.tags.includes(view.tag)));
+  const inView = (p: PaperRow) => view === "inbox" ? false : view === "shared" ? p.shared : view === "all" ? p.shared || !p.archived : p.shared ? false : view === "archive" ? p.archived : !p.archived && (view === "mine" || (view === "none" ? !p.tags.length : p.tags.includes(view.tag)));
   const shown = papers.filter((p) => inView(p) && (p.title || "Untitled paper").toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === "title" ? (a.title || "Untitled paper").localeCompare(b.title || "Untitled paper") : b.updated_at - a.updated_at);
   const picked = shown.filter((p) => sel.has(p.id) && !p.shared);
@@ -132,16 +133,17 @@ export default function Papers({ papers: initial, max, code, name }: { papers: P
         <button onClick={() => { setView("inbox"); seeNow(); }} aria-current={view === "inbox" ? "page" : undefined} className={`flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm ${view === "inbox" ? "bg-accent-soft font-semibold text-accent" : "hover:bg-accent-soft"}`}>
           <Icon n="inbox" /><span className="min-w-0 flex-1">Inbox</span>{unread > 0 && <span className="rounded bg-accent px-1.5 text-xs font-semibold text-white">{unread}</span>}
         </button>
-        {nav("all", "All papers", live.length, undefined, "file")}
-        {nav("archive", "Archive", mine.length - live.length, undefined, "archive")}
+        {nav("mine", "My papers", live.length, undefined, "file")}
+        {nav("all", "All papers", live.length + papers.length - mine.length, undefined, "files")}
         {nav("shared", "Shared with you", papers.length - mine.length, undefined, "users")}
+        {nav("archive", "Archive", mine.length - live.length, undefined, "archive")}
         <p className="mt-5 px-3 text-xs font-semibold uppercase tracking-wide text-muted">Your tags</p>
         {tags.map((t) => nav({ tag: t }, t, live.filter((p) => p.tags.includes(t)).length, hue(t)))}
         {nav("none", "Uncategorized", live.filter((p) => !p.tags.length).length)}
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-2xl font-bold">{view === "inbox" ? "Inbox" : view === "archive" ? "Archive" : view === "shared" ? "Shared with you" : typeof view === "object" ? view.tag : "All papers"}</h1>
+          <h1 className="font-display text-2xl font-bold">{view === "inbox" ? "Inbox" : view === "archive" ? "Archive" : view === "shared" ? "Shared with you" : view === "mine" ? "My papers" : view === "none" ? "Uncategorized" : typeof view === "object" ? view.tag : "All papers"}</h1>
           <div className="flex items-center gap-2">
           <ThemeToggle />
           <div className="relative text-sm" onKeyDown={(e) => e.key === "Escape" && setAcct(false)}>
@@ -159,7 +161,7 @@ export default function Papers({ papers: initial, max, code, name }: { papers: P
           </div>
         </div>
         <select aria-label="View" value={JSON.stringify(view)} onChange={(e) => setView(JSON.parse(e.target.value))} className="mt-3 h-10 w-full rounded-md border border-line bg-surface px-3 sm:hidden">
-          {([["inbox", "Inbox"], ["all", "All papers"], ["archive", "Archive"], ["shared", "Shared with you"], ...tags.map((t) => [{ tag: t }, t]), ["none", "Uncategorized"]] as [View, string][]).map(([v, l]) => <option key={l} value={JSON.stringify(v)}>{l}</option>)}
+          {([["inbox", "Inbox"], ["mine", "My papers"], ["all", "All papers"], ["shared", "Shared with you"], ["archive", "Archive"], ...tags.map((t) => [{ tag: t }, t]), ["none", "Uncategorized"]] as [View, string][]).map(([v, l]) => <option key={l} value={JSON.stringify(v)}>{l}</option>)}
         </select>
         {err && <p role="alert" className="mt-3 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{err}</p>}
         {view === "inbox" ? (
@@ -219,8 +221,8 @@ export default function Papers({ papers: initial, max, code, name }: { papers: P
         )}
         {shown.length === 0 ? (
           <div className="mt-4 rounded-lg border border-dashed border-line bg-surface px-6 py-12 text-center">
-            <p className="font-semibold">{q.trim() ? `No papers match “${q.trim()}”.` : view === "all" && !mine.length ? "No papers yet" : view === "shared" ? "Nothing has been shared with you yet." : view === "archive" ? "Nothing archived." : "No papers here."}</p>
-            {!q.trim() && view === "all" && !mine.length && !full && (
+            <p className="font-semibold">{q.trim() ? `No papers match “${q.trim()}”.` : (view === "all" || view === "mine") && !mine.length ? "No papers yet" : view === "shared" ? "Nothing has been shared with you yet." : view === "archive" ? "Nothing archived." : "No papers here."}</p>
+            {!q.trim() && (view === "all" || view === "mine") && !mine.length && !full && (
               <p className="mt-3 text-sm text-muted"><button onClick={() => create()} className="rounded-md bg-accent px-3 py-1.5 font-semibold text-white">Start a blank paper</button> or use ▾ to import a Word file.</p>
             )}
           </div>
