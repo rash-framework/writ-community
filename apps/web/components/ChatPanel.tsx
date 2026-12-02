@@ -1,12 +1,12 @@
 "use client";
 // The agent sidebar: talk to a model about the paper, and see the agents connected to it.
-// Chats are yours alone: kept in this browser (per paper), never saved in the paper or sent to Writ or your co-authors. Your API key is kept in memory only and is used from this
+// Chats are yours alone: kept in this browser (per paper), never saved in the paper or sent to your co-authors (nor to Writ, except to a model the server runs). Your API key is kept in memory only and is used from this
 // browser, so nobody else on the paper can use it. When the model changes the section, the change arrives as a suggestion in your name ("(via you)"), for people to accept or reject.
 import { useEffect, useRef, useState } from "react";
 import type { EditorView } from "prosemirror-view";
 import { serializeRASH, toHTML } from "@writeditor/rash";
 import { API_URL, editAs, replaceSection, sectionDepth } from "@/lib/editor";
-import { ask, splitReply, DEFAULTS, type Msg, type Provider, type Settings } from "@/lib/agent";
+import { ask, askServer, splitReply, DEFAULTS, type Msg, type Provider, type Settings } from "@/lib/agent";
 import Panel from "@/components/Panel";
 
 type Chat = Msg & { at: number; model?: string; note?: string };
@@ -24,26 +24,37 @@ export default function ChatPanel({ paper, name, access, view, canEdit, changes 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [cmd, setCmd] = useState("");
+  const [models, setModels] = useState<{ id: string; label: string }[]>([]); // models the Writ server runs (extensions add them)
   const stop = useRef<AbortController | null>(null), end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try { localStorage.removeItem("writeditor:key"); } catch { /* */ } // earlier versions kept the API key here
     setS(read(SETTINGS, DEFAULTS.anthropic)); setChat(read(chatKey(paper), [])); setKey(mem[read<Settings>(SETTINGS, DEFAULTS.anthropic).provider] ?? "");
   }, [paper]);
+  useEffect(() => {
+    void fetch(`${API_URL}/api/models`, { headers: { "X-Writ-Session": access } }).then((r) => r.json()).then((list: { id: string; label: string }[]) => {
+      setModels(list);
+      // a server model chosen earlier but no longer offered to this person (or not on this server): back to the default
+      setS((cur) => cur.provider === "server" && !list.some((m) => m.id === cur.model) ? DEFAULTS.anthropic : cur);
+    }).catch(() => {});
+  }, [access, paper]); // after the paper's settings are read, so a stale choice is caught on every paper
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [chat, busy]);
-  const pick = (provider: Provider) => { const n = { ...DEFAULTS[provider] }; setS(n); write(SETTINGS, n); setKey(mem[provider] ?? ""); };
+  const pick = (v: string) => { const [provider, model] = v.split(":") as [Provider, string?]; const n = { ...DEFAULTS[provider], ...(model && { model }) }; setS(n); write(SETTINGS, n); setKey(mem[provider] ?? ""); };
   const edit = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); write(SETTINGS, n); };
   const save = (c: Chat[]) => { const keep = c.slice(-60); setChat(keep); write(chatKey(paper), keep); };
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!view || !text.trim() || busy) return;
-    if (!key.trim()) return setErr("Paste your API key first.");
+    const server = s.provider === "server";
+    if (!server && !key.trim()) return setErr("Paste your API key first.");
     const { $from } = view.state.selection, d = sectionDepth($from), section = d ? $from.node(d) : null;
     const mine: Chat = { role: "user", text: text.trim(), at: Date.now() }, before = chat;
     save([...before, mine]); setText(""); setErr(""); setBusy(true);
     stop.current = new AbortController();
     try {
-      const { raw, model } = await ask(s, key.trim(), before.map(({ role, text }) => ({ role, text })), { paper: serializeRASH(view.state.doc), section: section ? toHTML(section) : "", instruction: mine.text }, stop.current.signal);
+      const turns = before.map(({ role, text }) => ({ role, text })), at = { section: section ? toHTML(section) : "", instruction: mine.text };
+      const { raw, model } = server ? await askServer(paper, s.model, access, turns, at, stop.current.signal)
+        : await ask(s, key.trim(), turns, { ...at, paper: serializeRASH(view.state.doc) }, stop.current.signal);
       const { say, html } = splitReply(raw);
       let note = "";
       if (html && section && canEdit) {
@@ -65,16 +76,17 @@ export default function ChatPanel({ paper, name, access, view, canEdit, changes 
     <Panel>
       <div className="flex flex-col gap-2 border-b border-line pb-3">
         <label className="flex flex-col gap-1 text-xs font-medium">Model
-          <select value={s.provider} onChange={(e) => pick(e.target.value as Provider)} className="rounded-md border border-line bg-bg p-1.5 text-sm font-normal">
+          <select value={s.provider === "server" ? `server:${s.model}` : s.provider} onChange={(e) => pick(e.target.value)} className="rounded-md border border-line bg-bg p-1.5 text-sm font-normal">
             <option value="anthropic">Anthropic (your key)</option>
             <option value="openai">OpenAI-compatible (your key)</option>
-            <option disabled>Writ AI: Pro, coming later</option>
+            {models.map((m) => <option key={m.id} value={`server:${m.id}`}>{m.label}</option>)}
           </select>
         </label>
+        {s.provider === "server" ? <p className="text-[11px] text-muted">This model runs on the Writ server: the paper and this chat are sent to it. The chat history stays in this browser. Changes to the text arrive as suggestions in your name.</p> : <>
         {s.provider === "openai" && <input aria-label="API address" value={s.baseUrl} onChange={(e) => edit({ baseUrl: e.target.value })} placeholder="https://api.openai.com/v1" className="rounded-md border border-line bg-bg p-1.5 text-sm" />}
         <input aria-label="Model name" value={s.model} onChange={(e) => edit({ model: e.target.value })} placeholder="model name" className="rounded-md border border-line bg-bg p-1.5 text-sm" />
         <input type="password" autoComplete="off" aria-label="API key" placeholder="API key" value={key} onChange={(e) => { setKey(e.target.value); mem[s.provider] = e.target.value; }} className="rounded-md border border-line bg-bg p-1.5 text-sm" />
-        <p className="text-[11px] text-muted">Your key and chats stay in this browser: the key is not saved (gone when you reload), chats are not shared with the paper or its co-authors, and nobody else can use your key. Changes to the text arrive as suggestions in your name.</p>
+        <p className="text-[11px] text-muted">Your key and chats stay in this browser: the key is not saved (gone when you reload), chats are not shared with the paper or its co-authors, and nobody else can use your key. Changes to the text arrive as suggestions in your name.</p></>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto py-2" aria-live="polite">
         {!chat.length && <p className="text-sm text-muted">Ask about the paper, or tell the AI what to change in the section your cursor is in.</p>}

@@ -11,6 +11,7 @@ import { newAgentKey, agentKeyOwner, newEditorKey, editorKeyOwner } from "./auth
 import { login, logout, seedAdmin, sessionOf } from "./auth/login.ts";
 import { PROVIDERS, signIn, people, emailOf } from "./auth/identity.ts";
 import { handleMcp } from "./mcp.ts";
+import { loadExtensions, writ } from "./extensions.ts";
 import { docxToRash, docxPreview } from "./import/docx.ts";
 import { latexToRash, mainTex, unzip } from "./import/tex.ts";
 import { TOOLS, toolContext, describeTools, latex, latexZip, pdf, styles } from "./tools.ts";
@@ -28,6 +29,12 @@ if (process.env.OPEN_ACCESS === "1" && process.env.NODE_ENV === "production") th
 // Only `pnpm dev` (OPEN_ACCESS) falls back to a well-known token.
 const AGENT_TOKENS = (process.env.AGENT_TOKENS ?? (process.env.OPEN_ACCESS === "1" ? "Agent:dev-agent-token" : "")).split(",").map((e) => e.trim()).filter(Boolean).map((e) => { const i = e.indexOf(":"); return { name: i < 0 ? "" : e.slice(0, i).trim().slice(0, 80), token: e.slice(i + 1) }; });
 for (const a of AGENT_TOKENS) if (!a.name || (process.env.OPEN_ACCESS !== "1" && a.token.length < 32)) throw new Error("AGENT_TOKENS entries are name:token, and each token must be at least 32 characters (openssl rand -hex 32)");
+
+// One sidebar chat turn for a server model (extensions.ts), as the browser sends it; the server adds the paper itself.
+const CHAT_TURN = z.object({
+  section: z.string().max(500_000).default(""), instruction: z.string().min(1).max(10_000),
+  history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(100_000) })).max(60).default([]),
+});
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
@@ -202,6 +209,38 @@ const server = new Server({
         if (!canAccess(pk[1], ownerOf(me.key))) throw new HttpError(404, "No such paper");
         send(res, 200, newAgentKey(pk[1], ownerOf(me.key), displayName(me.name || "Anonymous")));
       } catch (e) { send(res, e instanceof HttpError ? e.status : 400, e instanceof HttpError ? e.message : "Bad request"); }
+      throw null;
+    }
+
+    // What extensions add (extensions.ts): the server's chat models, and routes on a paper. Writ checks the sign-in, access to the paper
+    // and the input size, gives the paper as stored (never the browser's copy), and leaves the rest to the extension.
+    if (url.pathname === "/api/models" && req.method === "GET") { // the server's chat models this person is offered; none without a sign-in
+      const me = await whoIs(req.headers["x-writ-session"]), who = me && { member: ownerOf(me.key), name: me.name, email: me.key };
+      send(res, 200, JSON.stringify(who ? [...writ.models].filter(([, m]) => m.offered?.(who) ?? true).map(([id, m]) => ({ id, label: m.label })) : []), "application/json");
+      throw null;
+    }
+    const ext = url.pathname.match(new RegExp(`^/api/papers/(${PAPER_ID})/(x|models)/([a-z][a-z0-9-]{0,31})$`));
+    if (ext && req.method === "POST") {
+      try {
+        const me = await whoIs(req.headers["x-writ-session"]);
+        if (!me) throw new HttpError(401, "Sign in first");
+        const [, paper, kind, name] = ext, who = { member: ownerOf(me.key), name: me.name, email: me.key };
+        if (!canAccess(paper, who.member)) throw new HttpError(404, "No such paper");
+        const route = kind === "x" ? writ.routes.get(name) : undefined, offered = kind === "models" ? writ.models.get(name) : undefined;
+        const model = offered && (offered.offered?.(who) ?? true) ? offered : undefined;
+        if (!route && !model) throw new HttpError(404, "Not available on this server");
+        const body: unknown = JSON.parse(await readBody(req, 1 << 20) || "{}");
+        const html = async () => {
+          const conn = await hp.openDirectConnection(paper, { actor: "reader", kind: "system" });
+          try { return serializeRASH(read(conn.document!), notesOf(conn.document!) as any); } finally { await conn.disconnect(); }
+        };
+        const out = route ? await route({ who, paper, html, body }) : await model!.ask(who, { ...CHAT_TURN.parse(body), paper: await html() });
+        send(res, 200, JSON.stringify(out ?? null), "application/json");
+      } catch (e) {
+        const bad = e instanceof SyntaxError || e instanceof z.ZodError; // the request's fault; anything else is the extension's
+        if (!(e instanceof HttpError) && !bad) console.error(e);
+        send(res, e instanceof HttpError ? e.status : bad ? 400 : 500, e instanceof HttpError ? e.message : bad ? "Bad request" : "Server error");
+      }
       throw null;
     }
 
@@ -400,13 +439,16 @@ const server = new Server({
       }
 
       // Reads: the shared agent token (shortcut: any paper, until scoped keys) or a signed-in person who owns or was shared the paper.
+      let reader: { member: string; name: string } | null = null; // a person; the agent token reads everything
       if (req.method === "GET" && !agentFrom(req)) {
-        const me = await personOf(req);
-        if (!me) throw new HttpError(401, "Sign in first");
-        if (!canAccess(paper, me.member)) throw new HttpError(404, "No such paper");
+        reader = await personOf(req);
+        if (!reader) throw new HttpError(401, "Sign in first");
+        if (!canAccess(paper, reader.member)) throw new HttpError(404, "No such paper");
       }
       if (req.method === "GET" && sub === "history") {
-        send(res, 200, JSON.stringify(history(paper)), "application/json");
+        const email = reader ? (await whoIs(req.headers["x-writ-session"]))?.key ?? "" : ""; // an editor key has no session: no email
+        const rows = reader ? writ.historyFilters.reduce((r, f) => f({ ...reader!, email }, r), history(paper)) : history(paper);
+        send(res, 200, JSON.stringify(rows), "application/json");
       } else if (req.method === "GET") {
         const conn = await hp.openDirectConnection(paper, { actor: "reader", kind: "system" });
         const doc = read(conn.document!), notes = notesOf(conn.document!);
@@ -434,6 +476,7 @@ const server = new Server({
   },
 });
 
+await loadExtensions();
 const preset = process.env.ADMIN_PASSWORD;
 let adminPassword: string | undefined;
 try { adminPassword = OPEN ? undefined : seedAdmin(preset); } catch (e) { console.error(`ADMIN_PASSWORD: ${(e as Error).message}`); process.exit(1); }

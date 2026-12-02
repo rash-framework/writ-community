@@ -199,6 +199,9 @@ importers:
       '@writeditor/rash':
         specifier: workspace:*
         version: link:../../packages/rash
+      bcryptjs:
+        specifier: 3.0.3
+        version: 3.0.3
       linkedom:
         specifier: 0.18.15
         version: 0.18.15
@@ -943,6 +946,10 @@ packages:
   baseline-browser-mapping@2.11.40:
     resolution: {integrity: sha512-WJhaQ3kW5+5BpOduI64ewvykhCyK/IHHG5jCIzivmW2nkYPRowUjs0DbBXY4CAr1LLrN7QEzZGL9727aXH9sJA==}
     engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  bcryptjs@3.0.3:
+    resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
     hasBin: true
 
   body-parser@2.4.0:
@@ -2268,6 +2275,8 @@ snapshots:
   base64-js@1.5.1: {}
 
   baseline-browser-mapping@2.11.40: {}
+
+  bcryptjs@3.0.3: {}
 
   body-parser@2.4.0:
     dependencies:

@@ -15,6 +15,7 @@
     "@hocuspocus/server": "4.9.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@writeditor/rash": "workspace:*",
+    "bcryptjs": "3.0.3",
     "linkedom": "0.18.15",
     "mammoth": "1.13.0",
     "prosemirror-model": "1.25.13",

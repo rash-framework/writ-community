@@ -1,5 +1,5 @@
 // The access rules live in the HTTP routes, so test them through a real server process.
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -21,12 +21,21 @@ const signIn = (name: string) => { const email = `${name.toLowerCase()}@x.test`;
 const [A, B, C] = ["Alice", "Bob", "Cy"].map(signIn), AGENT = "test-agent-token-0123456789abcdef-0123456789";
 const port = await new Promise<number>((res) => { const s = createServer().listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => res(p)); }); });
 const U = `http://localhost:${port}`;
+// A fake extension (extensions.ts) using every hook, so the routes around them are tested without any extension logic.
+const EXT = join(dir, "ext.ts");
+writeFileSync(EXT, `export default (w) => {
+  w.routes.set("echo", async (c) => c.body.fail === 402 ? Promise.reject(new w.HttpError(402, "Not in your plan"))
+    : c.body.fail === 500 ? Promise.reject(new Error("down")) : { who: c.who.email, member: c.who.member, body: c.body, hasPaper: (await c.html()).includes("<section") });
+  w.models.set("staff", { label: "Staff only", offered: (who) => who.email === "cy@x.test", ask: async () => ({ raw: "", model: "s" }) });
+  w.models.set("house", { label: "House model", ask: async (who, a) => ({ raw: who.email + "|" + a.paper.includes("<section") + "|" + a.instruction + "|" + a.history.length, model: "m1" }) });
+  w.historyFilters.push((who, rows) => who.email === "bob@x.test" ? [] : rows);
+};`);
 let child: ChildProcess;
 before(async () => {
   // Alice owns p1 (a real seeded paper) and nobody else may touch it.
   claimPaper("p1", ownerOf("alice@x.test"));
   const d = new Y.Doc(); seedIfEmpty(d, "Alice"); storeState("p1", Y.encodeStateAsUpdate(d));
-  child = spawn(process.execPath, ["src/index.ts"], { env: { ...process.env, SERVER_PORT: String(port), DB_PATH: process.env.DB_PATH!, AGENT_TOKENS: `Claude:${AGENT}`, OPEN_ACCESS: "", WEB_ORIGIN: "http://x.test" }, stdio: ["ignore", "pipe", "inherit"] });
+  child = spawn(process.execPath, ["src/index.ts"], { env: { ...process.env, SERVER_PORT: String(port), DB_PATH: process.env.DB_PATH!, AGENT_TOKENS: `Claude:${AGENT}`, OPEN_ACCESS: "", WEB_ORIGIN: "http://x.test", WRIT_EXTENSIONS: EXT }, stdio: ["ignore", "pipe", "inherit"] });
   await new Promise<void>((res, rej) => { child.stdout!.on("data", (b) => /writeditor server on/.test(String(b)) && res()); child.on("exit", () => rej(new Error("server exited"))); });
 });
 after(() => child?.kill());
@@ -229,4 +238,30 @@ test("import preview converts a zipped LaTeX project without creating a paper, a
   assert.match(j.html, /<title>Hi<\/title>/);
   assert.equal(j.source.kind, "text");
   assert.match(j.source.body, /\\begin\{document\}/);
+});
+
+test("extension routes and models run only for people who may open the paper, on the stored paper", async () => {
+  assert.deepEqual(await (await api("/api/models")).json(), []); // not signed in
+  assert.deepEqual(await (await api("/api/models", A)).json(), [{ id: "house", label: "House model" }]); // "Staff only" is not offered to Alice
+  assert.equal((await post("/api/papers/p1/models/staff", A, { instruction: "hi" })).status, 404); // and does not exist for her
+  assert.equal((await post("/api/papers/p1/x/echo", "", {})).status, 401);
+  assert.equal((await post("/api/papers/p1/x/echo", B, {})).status, 404); // not shared with Bob
+  assert.equal((await post("/api/papers/p1/x/nope", A, {})).status, 404);
+  assert.deepEqual(await (await post("/api/papers/p1/x/echo", A, { a: 1 })).json(), { who: "alice@x.test", member: ownerOf("alice@x.test"), body: { a: 1 }, hasPaper: true });
+  assert.equal((await post("/api/papers/p1/x/echo", A, { fail: 402 })).status, 402);
+  assert.equal((await post("/api/papers/p1/x/echo", A, { fail: 500 })).status, 500);
+  assert.equal((await api("/api/papers/p1/x/echo", A, { method: "POST", body: "{" })).status, 400);
+  assert.equal((await api("/api/papers/p1/x/echo", A, { method: "POST", body: "x".repeat((1 << 20) + 1) })).status, 413);
+  assert.deepEqual(await (await post("/api/papers/p1/models/house", A, { instruction: "hi", history: [{ role: "user", text: "a" }] })).json(), { raw: "alice@x.test|true|hi|1", model: "m1" });
+  assert.equal((await post("/api/papers/p1/models/house", A, { instruction: "hi", history: [{ role: "system", text: "x" }] })).status, 400);
+  assert.equal((await post("/api/papers/p1/models/house", A, {})).status, 400); // no instruction
+});
+
+test("history filters narrow what a person sees", async () => {
+  logChange("p1", { actor: "Alice", kind: "human" }, new Uint8Array([0, 0]));
+  assert.ok(((await (await api("/api/papers/p1/history", A)).json()) as unknown[]).length > 0);
+  assert.equal((await post("/api/papers/p1/members", A, { user: "bob@x.test", role: "viewer" })).status, 200);
+  assert.deepEqual(await (await api("/api/papers/p1/history", B)).json(), []); // the filter hides it all from Bob
+  const [m] = await (await api("/api/papers/p1/members", A)).json() as { id: string }[];
+  assert.equal(await status(`/api/papers/p1/members/${m.id}`, A, { method: "DELETE" }), 200);
 });

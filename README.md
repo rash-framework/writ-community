@@ -90,6 +90,27 @@ Without a container (`pnpm dev`, or a server run by hand), run the same commands
 
 A sign-in lasts 30 days. Five wrong passwords for one email lock it for 15 minutes. People share papers with each other by email. `MAX_PAPERS` optionally caps papers per person (unset or 0 = no limit).
 
+### Sign in with GitHub or ORCID
+
+Optional, configured like Discord. They sign in only accounts that already exist, matched by a verified email:
+
+- **GitHub**: create an OAuth App (Settings > Developer settings), callback URL `<WEB_ORIGIN>/login/github`, and set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The account's primary verified email is used.
+- **ORCID**: register a public API client (orcid.org > Developer tools), redirect `<WEB_ORIGIN>/login/orcid`, and set `ORCID_CLIENT_ID` and `ORCID_CLIENT_SECRET` (`ORCID_URL=https://sandbox.orcid.org` for a test server). ORCID shares no email unless the person made one public, so others are told to do that first.
+
+### Extensions
+
+`WRIT_EXTENSIONS` lists modules (comma separated paths) loaded before the server starts. Each default-exports a function that receives `writ` (see `apps/server/src/extensions.ts`) and registers what it adds:
+
+- `providers`: sign-in services (id → `IdentityProvider`, served at `/login/<id>`).
+- `passwordChecks`: password hashes imported from another service. bcrypt (Supabase and most others) needs none. Writ replaces an imported hash with its own on the first right sign-in.
+- `routes`: name → handler, served at `POST /api/papers/<id>/x/<name>`. The handler gets the person, the paper's id, its stored HTML and the JSON body (at most 1 MB, which it checks itself); what it returns is sent as JSON.
+- `models`: chat models the server runs, id → `{ label, ask, offered? }`. The sidebar lists them by label next to the bring-your-own-key ones, with no key in the browser. `offered(person)` decides who sees one: to anyone else it does not exist, in the sidebar or at its route. `GET /api/models` lists those offered to the signed-in person.
+- `historyFilters`: each narrows the history rows a person sees.
+
+Writ checks the sign-in and access to the paper before calling an extension, and gives it the stored paper, never the browser's copy. An extension refuses with an `HttpError` (its status and message reach the person, e.g. 402). Writ itself knows nothing of what an extension does.
+
+If a listed module is missing or throws, the server refuses to start.
+
 ### Sign in with Discord
 
 Optional. In the [Discord Developer Portal](https://discord.com/developers/applications), open your application's OAuth2 page: put its client id and secret in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and add the redirect `<WEB_ORIGIN>/login/discord` (the first address in `WEB_ORIGIN`, e.g. `https://your.host/login/discord`). The sign-in page then shows "Sign in with Discord" (not under `pnpm dev`, where any name signs in).
