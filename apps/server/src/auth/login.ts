@@ -46,7 +46,7 @@ export function login(email: string, password: string, now = Date.now()) {
   return { ...startSession(e, now), name: a.name };
 }
 
-/** A new session for an account (password or Discord sign-in): a random token, stored hashed. */
+/** A new session for an account (password, or another service through auth/identity.ts): a random token, stored hashed. */
 export function startSession(email: string, now = Date.now()) {
   const token = `wses_${randomBytes(24).toString("base64url")}`, expires = now + SESSION_DAYS * 864e5;
   store.addSession(tokenHash(token), email, expires);
