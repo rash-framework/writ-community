@@ -6,10 +6,11 @@ import { store, ownerOf } from "../papers.ts";
 
 const fail = (msg: string) => { console.error(msg); process.exit(1); };
 async function password() {
-  if (process.stdin.isTTY) process.stderr.write("Password (then Enter, Ctrl-D): ");
+  const typed = process.stdin.isTTY;
+  if (typed) process.stderr.write("Password (8+ characters), then Enter: ");
   let p = ""; // read as a stream: a sync read of a terminal fails with EAGAIN under `docker compose exec`
-  for await (const chunk of process.stdin) p += chunk;
-  return p.replace(/\r?\n$/, "");
+  for await (const chunk of process.stdin) { p += chunk; if (typed && p.includes("\n")) break; } // typed: Enter ends it; piped: read to the end
+  return typed ? p.split(/\r?\n/)[0] : p.replace(/\r?\n$/, "");
 }
 const save = (email: string, pw: string, name = "") => { try { addUser(email, pw, name); } catch (e) { fail(e instanceof Error ? e.message : String(e)); } };
 
