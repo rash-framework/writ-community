@@ -1,5 +1,8 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.8", notes: [
+    "One build serves any host: PUBLIC_API_URL and PUBLIC_COLLAB_URL, where browsers reach the server, are read when the web app starts instead of being baked in when it is built. Change them in .env and restart; no rebuild, and container images no longer need build arguments. The old names NEXT_PUBLIC_API_URL and NEXT_PUBLIC_COLLAB_URL still work.",
+  ] },
   { version: "0.1.7", notes: [
     "Papers shared with you now show in All papers, next to your own and marked Shared; My papers lists only yours. Before, they were only under Shared with you, easy to miss on a phone.",
     "The Uncategorized view is titled Uncategorized, not All papers.",
