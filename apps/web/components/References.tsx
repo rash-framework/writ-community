@@ -6,7 +6,7 @@ import type { Command } from "prosemirror-state";
 import type { Csl } from "@writeditor/rash";
 import { insertCite } from "@/lib/editor";
 import { references, citeCounts, citeLabel, restyleCites, insertCites, goToCite, addReference, newRefId, updateReference, removeReference, forgetRef, hasReference, bibKey } from "@/lib/references";
-import { parseCitation, doiLookup, cslText, type Ref } from "@/lib/bibtex";
+import { parseCitation, doiLookup, doiSourceNames, cslText, type Ref } from "@/lib/bibtex";
 
 type Entry = ReturnType<typeof references>[number] & { gone?: boolean }; // gone: pruned from the paper, kept here to cite again
 type Name = { family?: string; given?: string; literal?: string };
@@ -73,7 +73,7 @@ function ImportRefs({ listed, add, canCite }: { listed: (r: Ref) => boolean; add
         : <div className="flex flex-col gap-2">
           <textarea value={full} onChange={(e) => setFull(e.target.value)} rows={4} placeholder="Paste a reference, e.g. Rivera, A., & Chen, W. (2024). Title. Journal, 12(3), 45–67. https://doi.org/…" aria-label="Reference full text" className={input} />
           <button disabled={!full.trim()} onClick={() => setDraft({ csl: parseCitation(full), raw: full })} className={`${btn} self-start bg-accent-soft`}>Read fields</button></div>)}
-      {tab === "doi" && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setMsg("Looking up…"); doiLookup(doi).then((x) => { show([x]); setMsg(`Found on ${x.source}`); }).catch((err) => setMsg((err as Error).message || "DOI lookup failed")); }}>
+      {tab === "doi" && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(`Looking up on ${doiSourceNames().join(", ")}…`); doiLookup(doi).then((x) => { show([x]); setMsg(`Found on ${x.source}`); }).catch((err) => setMsg((err as Error).message || "DOI lookup failed")); }}>
         <input value={doi} onChange={(e) => setDoi(e.target.value)} placeholder="10.1234/abc or https://doi.org/…" aria-label="DOI" className={`${input} min-w-0 flex-1`} /><button disabled={!doi.trim()} className={`${btn} bg-accent-soft`}>Look up</button></form>}
       {msg && <p role="status" className="text-xs text-muted">{msg}</p>}
       {found.length > 0 && <div className="flex flex-col gap-1">

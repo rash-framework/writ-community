@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseBibtex, parseCitation, doiLookup, normalizeDoi, cslText } from "./bibtex.ts";
+import { parseBibtex, parseCitation, doiLookup, doiSourceNames, normalizeDoi, cslText } from "./bibtex.ts";
+import { doiSourceOrder } from "./doi-sources.ts";
 
 // DOI lookup asks three services over fetch; this fake answers by URL prefix (anything else: 404) and records what was asked.
 const OC = "https://api.opencitations.net/", OA = "https://api.openalex.org/", DO = "https://doi.org/";
@@ -78,6 +79,30 @@ test("doiLookup: when no service knows the DOI, the error says what each one ans
   const offline = () => { throw new TypeError("Failed to fetch"); }, slow = () => { throw Object.assign(new Error("timed out"), { name: "TimeoutError" }); };
   await assert.rejects(doiLookup("10.9999/nope", fake({ [OC]: json([]), [OA]: json({}, 404), [DO]: json({}, 404) })), { message: "DOI not found (OpenCitations: not found · OpenAlex: 404 · doi.org: 404)" });
   await assert.rejects(doiLookup("10.9999/nope", fake({ [OC]: offline, [OA]: slow, [DO]: json({}, 503) })), { message: "DOI not found (OpenCitations: unreachable · OpenAlex: no answer · doi.org: 503)" });
+});
+
+test("DOI_SOURCES picks the services and their order; unknown names are skipped, nothing known means all three", () => {
+  assert.deepEqual(doiSourceOrder("openalex, doi.org"), ["openalex", "doi.org"]);
+  assert.deepEqual(doiSourceOrder(" DOI.ORG,openalex,openalex "), ["doi.org", "openalex"]);
+  assert.deepEqual(doiSourceOrder("doi.org,crossref"), ["doi.org"]);
+  for (const s of ["", "crossref, scopus", undefined]) assert.deepEqual(doiSourceOrder(s), ["opencitations", "openalex", "doi.org"], String(s));
+  assert.deepEqual(doiSourceNames(["openalex", "doi.org"]), ["OpenAlex", "doi.org"]);
+});
+
+test("doiLookup asks only the configured services, in the configured order", async () => {
+  const csl = { type: "article-journal", title: "T", DOI: "10.1234/abc" }, seen: { url: string; accept: string }[] = [];
+  await assert.rejects(doiLookup("10.1234/abc", fake({ [OA]: json({}, 404), [DO]: json({}, 404) }, seen), ["openalex", "doi.org"]), { message: "DOI not found (OpenAlex: 404 · doi.org: 404)" });
+  assert.deepEqual(seen.map((s) => new URL(s.url).host), ["api.openalex.org", "doi.org"]); // OpenCitations not asked
+  seen.length = 0;
+  assert.equal((await doiLookup("10.1234/abc", fake({ [OC]: json([{ title: "From OC" }]), [DO]: json(csl) }, seen), ["doi.org", "opencitations"])).source, "doi.org");
+  assert.deepEqual(seen.map((s) => new URL(s.url).host), ["doi.org"]); // the first in the order answered
+  const was = process.env.DOI_SOURCES;
+  try { // without an explicit order, the server's DOI_SOURCES
+    process.env.DOI_SOURCES = "doi.org";
+    seen.length = 0;
+    assert.equal((await doiLookup("10.1234/abc", fake({ [OC]: json([{ title: "From OC" }]), [DO]: json(csl) }, seen))).source, "doi.org");
+    assert.equal(seen.length, 1);
+  } finally { if (was === undefined) delete process.env.DOI_SOURCES; else process.env.DOI_SOURCES = was; }
 });
 
 test("normalizeDoi takes a DOI the way people paste it; the request escapes what would break the URL", async () => {

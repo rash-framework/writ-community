@@ -1,5 +1,6 @@
 import { parse } from "@retorquere/bibtex-parser/js"; // pure TS, no wasm init: decodes TeX accents, @string, month, structured names
 import type { Csl } from "@writeditor/rash";
+import { doiSourceOrder } from "./doi-sources.ts";
 
 /** An importable reference: CSL-JSON plus its one-line text ("Authors (year). Title. Venue, vol(issue), pages. https://doi.org/…"). */
 export type Ref = { key: string; csl: Csl; text: string };
@@ -97,17 +98,19 @@ function fromDoiOrg(body: unknown, doi: string): Csl | null {
   return { ...csl, title: flat(csl.title), "container-title": flat(csl["container-title"]) || undefined };
 }
 
-/** Who is asked about a DOI, in this order; the first that knows it wins. All from the browser, so each request shows in its network tab; only the DOI is sent. */
-const DOI_SOURCES: { name: string; url: (doi: string) => string; accept: string; read: (body: unknown, doi: string) => Csl | null }[] = [
-  { name: "OpenCitations", url: (d) => `https://api.opencitations.net/meta/v1/metadata/doi:${doiPath(d)}`, accept: "application/json", read: fromOpenCitations },
-  { name: "OpenAlex", url: (d) => `https://api.openalex.org/works/doi:${doiPath(d)}?select=title,display_name,type,publication_date,authorships,primary_location,biblio`, accept: "application/json", read: fromOpenAlex },
-  { name: "doi.org", url: (d) => `https://doi.org/${doiPath(d)}`, accept: "application/vnd.citationstyles.csl+json", read: fromDoiOrg },
-];
+/** The services a DOI can be asked to, by the names DOI_SOURCES uses (lib/doi-sources.ts). All from the browser, so each request shows in its network tab; only the DOI is sent. */
+const DOI_SOURCES: Record<string, { name: string; url: (doi: string) => string; accept: string; read: (body: unknown, doi: string) => Csl | null }> = {
+  opencitations: { name: "OpenCitations", url: (d) => `https://api.opencitations.net/meta/v1/metadata/doi:${doiPath(d)}`, accept: "application/json", read: fromOpenCitations },
+  openalex: { name: "OpenAlex", url: (d) => `https://api.openalex.org/works/doi:${doiPath(d)}?select=title,display_name,type,publication_date,authorships,primary_location,biblio`, accept: "application/json", read: fromOpenAlex },
+  "doi.org": { name: "doi.org", url: (d) => `https://doi.org/${doiPath(d)}`, accept: "application/vnd.citationstyles.csl+json", read: fromDoiOrg },
+};
+/** The display names of the services in `order`, e.g. for "Looking up on OpenCitations, OpenAlex…". */
+export const doiSourceNames = (order = doiSourceOrder()) => order.flatMap((id) => DOI_SOURCES[id]?.name ?? []);
 
-/** A reference for a DOI from the first service in DOI_SOURCES that knows it, named in `source`. When none does, the error says what each one answered. */
-export async function doiLookup(input: string, f: typeof fetch = fetch): Promise<Ref & { source: string }> {
+/** A reference for a DOI from the first service in `order` (the server's DOI_SOURCES) that knows it, named in `source`. When none does, the error says what each one answered. */
+export async function doiLookup(input: string, f: typeof fetch = fetch, order = doiSourceOrder()): Promise<Ref & { source: string }> {
   const doi = normalizeDoi(input), tried: string[] = [];
-  for (const s of DOI_SOURCES) {
+  for (const s of order.flatMap((id) => DOI_SOURCES[id] ?? [])) {
     try {
       const r = await f(s.url(doi), { headers: { Accept: s.accept }, signal: AbortSignal.timeout(8000) }); // a slow service must not hold up the next
       const csl = r.ok ? s.read(await r.json().catch(() => null), doi) : null;
