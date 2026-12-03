@@ -53,16 +53,69 @@ const fromCsl = (o: Csl & { id?: unknown }): Ref => {
   return ref(csl);
 };
 
-/** CSL-JSON for a DOI by content negotiation at doi.org (nothing but the DOI is sent). */
-export async function doiLookup(doi: string, f: typeof fetch = fetch): Promise<Ref> {
-  const d = doi.trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/i, "");
-  if (!/^10\.\d{4,9}\/[^\s]+$/.test(d)) throw new Error("Not a DOI (expected 10.xxxx/…)");
-  const r = await f(`https://doi.org/${encodeURI(d)}`, { headers: { Accept: "application/vnd.citationstyles.csl+json" } });
-  if (!r.ok) throw new Error(r.status === 404 ? "DOI not found" : `DOI lookup failed (${r.status})`);
-  const o = await r.json();
-  const csl = { ...o, DOI: o.DOI ?? d } as Csl & { id?: unknown };
+/** A DOI as typed or pasted: "10.x/…", a doi.org link (http(s), dx.), "doi:" or "DOI: ", %-encoded, with trailing punctuation. */
+export function normalizeDoi(input: string): string {
+  let d = input.trim();
+  try { d = decodeURIComponent(d); } catch { /* not %-encoded */ }
+  d = d.replace(/^(?:doi:\s*|(?:https?:\/\/)?(?:dx\.)?doi\.org\/)/i, "").trim().replace(/[.,;]+$/, "");
+  if (!/^10\.\d{4,9}\/\S+$/.test(d)) throw new Error("Not a DOI (expected 10.xxxx/…)");
+  return d;
+}
+const doiPath = (d: string) => d.split("/").map(encodeURIComponent).join("/"); // "/" kept; #, ?, <, > (old Wiley DOIs) escaped
+const dateParts = (s?: string | null) => { const p = (s ?? "").split("-").map(Number).filter((n) => n > 0); return p.length ? { "date-parts": [p] } : undefined; };
+const defined = (c: Csl): Csl => { for (const k of Object.keys(c)) if (c[k] === undefined) delete c[k]; return c; };
+
+// OpenCitations Meta: one record per DOI; people as "Family, Given [ids]; …", venue and publisher with their ids in brackets.
+const OC_TYPES: Record<string, string> = { "journal article": "article-journal", "book chapter": "chapter", book: "book", "proceedings article": "paper-conference", dataset: "dataset", report: "report", dissertation: "thesis", "web content": "webpage" };
+const noIds = (s = "") => s.replace(/\s*\[[^\]]*\]/g, "").trim();
+const ocNames = (s = ""): Name[] | undefined => {
+  const l = s.split(";").map(noIds).filter(Boolean).map((n): Name => { const i = n.indexOf(","); return i < 0 ? { literal: n } : { family: n.slice(0, i).trim(), given: n.slice(i + 1).trim() }; });
+  return l.length ? l : undefined;
+};
+function fromOpenCitations(body: unknown, doi: string): Csl | null {
+  const r = Array.isArray(body) ? (body[0] as Record<string, string> | undefined) : undefined; // [] when Meta does not know the DOI
+  if (!r?.title) return null;
+  return defined({ type: OC_TYPES[r.type] ?? "article", title: r.title, author: ocNames(r.author), editor: ocNames(r.editor), "container-title": noIds(r.venue) || undefined, publisher: noIds(r.publisher) || undefined, volume: r.volume || undefined, issue: r.issue || undefined, page: r.page || undefined, issued: dateParts(r.pub_date), DOI: doi });
+}
+
+// OpenAlex: a work; authors by full display name only (the family name is taken as the last word).
+const OA_TYPES: Record<string, string> = { article: "article-journal", "book-chapter": "chapter", book: "book", dataset: "dataset", dissertation: "thesis", report: "report", preprint: "article", review: "review", letter: "article-journal", editorial: "article-journal" };
+type OaWork = { title?: string | null; display_name?: string | null; type?: string; publication_date?: string; authorships?: { author?: { display_name?: string } }[]; primary_location?: { source?: { display_name?: string } | null } | null; biblio?: { volume?: string | null; issue?: string | null; first_page?: string | null; last_page?: string | null } };
+function fromOpenAlex(body: unknown, doi: string): Csl | null {
+  const w = (body ?? {}) as OaWork, title = w.title ?? w.display_name;
+  if (!title) return null;
+  const b = w.biblio ?? {}, first = b.first_page ?? "", last = b.last_page ?? "";
+  const authors = (w.authorships ?? []).map((a) => a.author?.display_name).filter((n): n is string => !!n).map(person);
+  return defined({ type: OA_TYPES[w.type ?? ""] ?? "article", title, author: authors.length ? authors : undefined, "container-title": w.primary_location?.source?.display_name ?? undefined, volume: b.volume ?? undefined, issue: b.issue ?? undefined, page: first && last && last !== first ? `${first}-${last}` : first || undefined, issued: dateParts(w.publication_date), DOI: doi });
+}
+
+// doi.org: content negotiation, answered by the DOI's registration agency (Crossref, DataCite, …) in CSL-JSON.
+function fromDoiOrg(body: unknown, doi: string): Csl | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const o = body as Csl & { id?: unknown }, csl = { ...o, DOI: o.DOI ?? doi } as Csl & { id?: unknown };
   delete csl.id;
-  return ref({ ...csl, title: flat(csl.title), "container-title": flat(csl["container-title"]) || undefined });
+  return { ...csl, title: flat(csl.title), "container-title": flat(csl["container-title"]) || undefined };
+}
+
+/** Who is asked about a DOI, in this order; the first that knows it wins. All from the browser, so each request shows in its network tab; only the DOI is sent. */
+const DOI_SOURCES: { name: string; url: (doi: string) => string; accept: string; read: (body: unknown, doi: string) => Csl | null }[] = [
+  { name: "OpenCitations", url: (d) => `https://api.opencitations.net/meta/v1/metadata/doi:${doiPath(d)}`, accept: "application/json", read: fromOpenCitations },
+  { name: "OpenAlex", url: (d) => `https://api.openalex.org/works/doi:${doiPath(d)}?select=title,display_name,type,publication_date,authorships,primary_location,biblio`, accept: "application/json", read: fromOpenAlex },
+  { name: "doi.org", url: (d) => `https://doi.org/${doiPath(d)}`, accept: "application/vnd.citationstyles.csl+json", read: fromDoiOrg },
+];
+
+/** A reference for a DOI from the first service in DOI_SOURCES that knows it, named in `source`. When none does, the error says what each one answered. */
+export async function doiLookup(input: string, f: typeof fetch = fetch): Promise<Ref & { source: string }> {
+  const doi = normalizeDoi(input), tried: string[] = [];
+  for (const s of DOI_SOURCES) {
+    try {
+      const r = await f(s.url(doi), { headers: { Accept: s.accept }, signal: AbortSignal.timeout(8000) }); // a slow service must not hold up the next
+      const csl = r.ok ? s.read(await r.json().catch(() => null), doi) : null;
+      if (csl) return { ...ref(csl), source: s.name };
+      tried.push(`${s.name}: ${r.ok ? "not found" : r.status}`);
+    } catch (e) { tried.push(`${s.name}: ${(e as Error).name === "TimeoutError" ? "no answer" : "unreachable"}`); } // unreachable: offline, or blocked (an extension, a network filter)
+  }
+  throw new Error(`DOI not found (${tried.join(" · ")})`);
 }
 
 const INITIALS = /^(?:[A-Z]\.?[\s-]*)+$/;
