@@ -121,6 +121,9 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
   const [editText, setEditText] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null); // the card whose reply box is open
   const [draft, setDraft] = useState<{ kind: "comment" | "suggest"; text: string; note: string } | null>(null); // the composer card at the top of the Review panel
+  // The styles a PDF compiles in (rocs, GET /api/styles); until it answers, or if it can't, every style.
+  const [shown, setShown] = useState<Look[]>(SHOWN);
+  useEffect(() => { fetch(`${API_URL}/api/styles`).then((r) => r.ok ? r.json() : null).then((l) => Array.isArray(l) && setShown(SHOWN.filter((id) => l.some((o: { id: string; pdf: boolean }) => o.id === id && o.pdf))), () => {}); }, []);
   useEffect(() => { fetch(`${API_URL}/api/papers`, { headers: { "X-Writ-Session": access } }).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => setPapers(d.papers.filter((p: { archived: boolean }) => !p.archived))).catch(() => {}); }, [access]);
   const { layout, patch, move } = useLayout();
   const [sharing, setSharing] = useState(false);
@@ -979,8 +982,8 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
         {pending > 0 && <span className="font-medium text-accent">{pending} to review</span>}
 
         <div role="group" aria-label="Paper style and zoom" className="ml-auto flex items-center gap-1">
-          {SHOWN.length > 1 && <><label className="flex items-center gap-1">Style<select value={template} onChange={(e) => pickLook(e.target.value as Look)} aria-label="Paper style" title="Paper style: how the page, preview and exports look" className="h-6 rounded-md bg-transparent px-1 text-ink hover:bg-accent-soft">
-            {SHOWN.map((id) => STYLES[id]).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {shown.length > 1 && <><label className="flex items-center gap-1">Style<select value={template} onChange={(e) => pickLook(e.target.value as Look)} aria-label="Paper style" title="Paper style: how the page, preview and exports look" className="h-6 rounded-md bg-transparent px-1 text-ink hover:bg-accent-soft">
+            {(shown.includes(template) ? shown : [...shown, template]).map((id) => STYLES[id]).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select></label>
           <span className="mx-1 h-4 w-px bg-line" /></>}
           <button type="button" onClick={() => zoomBy(-10)} disabled={zoom <= 50} aria-label="Zoom out" title="Zoom out" className="grid size-6 place-items-center rounded-md hover:bg-accent-soft disabled:opacity-40">−</button>
