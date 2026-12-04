@@ -27,6 +27,7 @@ services:
       ORCID_CLIENT_SECRET: ${ORCID_CLIENT_SECRET:-}
       ORCID_URL: ${ORCID_URL:-https://orcid.org}
       WRIT_EXTENSIONS: ${WRIT_EXTENSIONS:-}
+      DOI_SOURCES: ${DOI_SOURCES:-}
       ROCS_URL: http://rocs:8545
     volumes: ["writ-data:/data"]
     depends_on: [rocs]
