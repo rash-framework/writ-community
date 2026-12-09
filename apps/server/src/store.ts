@@ -69,7 +69,9 @@ export interface Store {
 
 // shortcut: one SQLite file; add a Postgres adapter when there is more than one server instance or accounts need it.
 export function sqliteStore(path: string): Store {
-  const db = new DatabaseSync(path);
+  // WAL: a backup (or any reader) never blocks a write; the timeout covers the moment a checkpoint needs the lock.
+  const db = new DatabaseSync(path, { timeout: 5000 });
+  db.exec("PRAGMA journal_mode = WAL");
   db.exec(`
     CREATE TABLE IF NOT EXISTS documents (name TEXT PRIMARY KEY, state BLOB NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS changes (

@@ -7,6 +7,7 @@ export const CHANGELOG: { version: string; notes: string[] }[] = [
     "Opening a paper that does not exist or is not shared with you says so on your papers list; a session that ended asks you to sign in again, instead of reporting a wrong password.",
     "Downloads are named after the paper's title.",
     "Commenters can select text and comment on it again; editing an author or a figure while a co-author types above it changes the right one.",
+    "The server's database can be backed up while people write: a backup no longer makes an edit fail.",
   ] },
   { version: "0.1.9", notes: [
     "The arXiv style is ready: export a paper as an arXiv PDF or LaTeX through rocs, laid out as PRIMEarxiv (paper styles 0.1.1), with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
