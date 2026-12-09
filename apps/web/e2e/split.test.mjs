@@ -1,13 +1,13 @@
 // A paragraph break (Enter) or a new section started mid-paragraph (Ctrl+Enter): History must mark just that, not the whole text after it.
 import assert from "node:assert/strict";
-import { paper, drop, open, share } from "./setup.mjs";
+import { paper, drop, open, member } from "./setup.mjs";
 const PAGE = `(() => { const c = document.querySelector('.ProseMirror').cloneNode(true); c.querySelectorAll('.ProseMirror-yjs-cursor, .ProseMirror-widget').forEach((e) => e.remove()); return c.textContent.replace(/\\u2060/g, ''); })()`; // the paper's text without cursors and widgets
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = async (x, k, code, vk, mods = 0) => { for (const type of ["keyDown", "keyUp"]) await x.send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk, modifiers: mods, text: type === "keyDown" && !mods ? "\r" : undefined }); };
 async function scenario(name, act, check) {
   const id = await paper(); let a, b;
   try {
-    (await open("Bob", "none").catch(() => null))?.close(); await share(id);
+    await member(id, "Bob", "editor");
     a = await open("Alice", id); b = await open("Bob", id);
     await a.ev(`(() => { const p = document.querySelectorAll('.ProseMirror section p')[1]; const t = [...p.childNodes].find((n) => n.nodeType === 3 && n.length > 40); const r = document.createRange(); r.setStart(t, 25); r.collapse(true); p.closest('.ProseMirror').focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()`);
     await sleep(300);

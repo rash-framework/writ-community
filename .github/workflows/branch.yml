@@ -37,6 +37,35 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: pnpm typecheck
       - run: pnpm test
+  browser: # apps/web/e2e/*.test.mjs in real Chrome: editing together, roles, comments, agents, export, offline (not a required check)
+    runs-on: ubuntu-latest
+    env: { CHROMIUM: /usr/bin/google-chrome, AGENT_TOKEN: ci-agent-token-for-the-browser-tests-only }
+    steps:
+      - name: Check out this commit
+        run: |
+          git init -q . && git fetch -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Node 24 and pnpm
+        run: |
+          f=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v24[^ ]*-linux-x64.tar.xz' | head -1)
+          curl -fsSL "https://nodejs.org/dist/latest-v24.x/$f" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/${f%.tar.xz}/bin:$PATH"
+          corepack enable && corepack prepare --activate >/dev/null
+      - run: pnpm install --frozen-lockfile && pnpm --filter @writeditor/web build
+      # shortcut: rocs from master, as compose.yaml builds it; pin a commit once rocs tags releases.
+      - name: rocs (the PDF from RASH's CSS needs only Chrome, not the LaTeX classes)
+        run: git clone -q --depth 1 https://github.com/rash-framework/rocs.git "$RUNNER_TEMP/rocs" && cd "$RUNNER_TEMP/rocs" && pnpm install --frozen-lockfile
+      - name: Start rocs, the server and the web app (OPEN_ACCESS, as pnpm dev)
+        run: |
+          (cd "$RUNNER_TEMP/rocs" && node engine/server.ts > "$RUNNER_TEMP/rocs.log" 2>&1 &)
+          (cd apps/server && OPEN_ACCESS=1 AGENT_TOKENS="CI agent:$AGENT_TOKEN" node src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &)
+          (cd apps/web && pnpm start > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for p in 8545 8544 8543; do timeout 60 sh -c "until curl -s -o /dev/null localhost:$p; do sleep 1; done" || { echo "nothing on :$p"; exit 1; }; done
+      - run: apps/web/e2e/run.sh  # the same report is written to apps/web/e2e/output/report.txt
+      - name: Server, web and rocs logs
+        if: failure()
+        run: tail -n 50 "$RUNNER_TEMP"/*.log
   pr:
     needs: check
     if: github.event_name == 'push'
