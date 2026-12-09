@@ -26,16 +26,17 @@ const ICONS = {
   files: <><path d="M20 7h-3a2 2 0 0 1-2-2V2" /><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z" /><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8" /></>,
   archive: <><rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
+  comment: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
   version: <><circle cx="12" cy="12" r="3" /><line x1="3" x2="9" y1="12" y2="12" /><line x1="15" x2="21" y1="12" y2="12" /></>,
 };
 const Icon = ({ n, className = "size-3.5" }: { n: keyof typeof ICONS; className?: string }) => <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{ICONS[n]}</svg>;
 
 /** Profile home: the papers list with tags and archive, in Writ's own look. Papers belong to the signed-in account. */
-export default function Papers({ papers: initial, max, code, name }: { papers: PaperRow[]; max: number; code: string; name: string }) {
+export default function Papers({ papers: initial, max, code, name, notice = "" }: { papers: PaperRow[]; max: number; code: string; name: string; notice?: string }) {
   const [papers, setPapers] = useState(initial);
   const [view, setView] = useState<View>("all");
   const [q, setQ] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(notice);
   const [sort, setSort] = useState<"date" | "title">("date");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [acct, setAcct] = useState(false);
@@ -171,9 +172,9 @@ export default function Papers({ papers: initial, max, code, name }: { papers: P
               return (
                 <li key={n.id}>
                   <Link href={`/editor/${n.paper}`} onClick={() => markSeen(n.paper)} className="flex gap-3 px-4 py-3 hover:bg-accent-soft">
-                    <Icon n={n.kind === "share" ? "share" : "version"} className={`mt-0.5 size-3.5 shrink-0 ${n.seen ? "text-muted" : "text-accent"}`} />
+                    <Icon n={n.kind === "share" ? "share" : n.kind === "comment" || n.kind === "reply" ? "comment" : "version"} className={`mt-0.5 size-3.5 shrink-0 ${n.seen ? "text-muted" : "text-accent"}`} />
                     <span className="min-w-0 flex-1">
-                      <span className={`block ${n.seen ? "" : "font-semibold"}`}>{n.actor || "Someone"} {n.kind === "share" ? "shared" : <>saved version “{n.label}” of</>} {p.title || "Untitled paper"}{n.kind === "share" && " with you"}</span>
+                      <span className={`block ${n.seen ? "" : "font-semibold"}`}>{n.actor || "Someone"} {n.kind === "share" ? "shared" : n.kind === "comment" ? "commented on" : n.kind === "reply" ? "replied in" : <>saved version “{n.label}” of</>} {p.title || "Untitled paper"}{n.kind === "share" && " with you"}</span>
                       {n.notes && <span className="mt-1 block whitespace-pre-wrap text-sm text-muted">{n.notes}</span>}
                     </span>
                     <span className="shrink-0 text-xs text-muted">{ago(n.at)}</span>

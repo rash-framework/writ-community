@@ -7,7 +7,7 @@ import { parseHTML } from "linkedom";
 import * as Y from "yjs";
 import { setDOM, outline, byline, serializeRASH } from "@writeditor/rash";
 import { Database } from "@hocuspocus/extension-database";
-const { createPaper, edit, read, seedIfEmpty, migrateHeader, FIELD, logChange, history, loadState, storeState, claimPaper, hasPaper, store, canAccess, deletePaper, addMember, members, removeMember, setMeta, listPapers, ownerOf } = await import("./papers.ts");
+const { createPaper, edit, read, seedIfEmpty, migrateHeader, FIELD, logChange, history, loadState, storeState, claimPaper, hasPaper, store, canAccess, deletePaper, addMember, members, removeMember, setMeta, listPapers, ownerOf, primeNotes, notifyNotes } = await import("./papers.ts");
 const { newAgentKey, agentKeyOwner } = await import("./auth/keys.ts");
 const { addUser, login, sessionOf, logout, seedAdmin } = await import("./auth/login.ts");
 
@@ -253,4 +253,22 @@ test("a websocket agent is always logged as (via <the person who connected>), wh
   assert.equal(agentName("Claude (opus, via Bob)", "Ana"), "Claude (via Ana)");
   assert.equal(agentName("Bob\nforged log line", "Ana"), "Bob forged log line (via Ana)");
   assert.equal(agentName("", "Ana"), "Agent (via Ana)");
+});
+
+test("a new comment or reply notifies everyone else on the paper, once; comments already there notify nobody", () => {
+  claimPaper("n1", "own"); addMember("n1", "own", "ed", "Ed"); addMember("n1", "own", "cm", "Cm", "commenter");
+  const ydoc = new Y.Doc(), map = ydoc.getMap("annotations"), ann = (motivation: string, value: string) => ({ motivation, body: { value }, creator: { name: "forged" } });
+  map.set("c-old", ann("commenting", "old"));
+  primeNotes("n1", ydoc);
+  const inbox = (m: string) => store.notes(m).filter((n) => n.paper === "n1" && n.kind !== "share").map((n) => `${n.kind}:${n.actor}:${n.notes}`);
+  notifyNotes("n1", ydoc, { actor: "Ed", kind: "human", id: "ed" });
+  assert.deepEqual(inbox("own"), [], "nothing new");
+  map.set("c-1", ann("commenting", "fix this")); map.set("x-1", ann("other", "not a note"));
+  notifyNotes("n1", ydoc, { actor: "Ed", kind: "human", id: "ed" });
+  map.set("r-1", ann("replying", "done"));
+  notifyNotes("n1", ydoc, { actor: "Cm", kind: "human", id: "cm" });
+  notifyNotes("n1", ydoc, { actor: "Cm", kind: "human", id: "cm" }); // the same notes again: no repeat
+  assert.deepEqual(inbox("own"), ["reply:Cm:done", "comment:Ed:fix this"], "the owner hears of both, named by who sent them, not the note's creator");
+  assert.deepEqual(inbox("ed"), ["reply:Cm:done"], "not of their own comment");
+  assert.deepEqual(inbox("cm"), ["comment:Ed:fix this"]);
 });

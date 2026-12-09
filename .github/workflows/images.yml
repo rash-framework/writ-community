@@ -1,10 +1,10 @@
 # Builds the container image and pushes it to the GitHub Container Registry: ghcr.io/<owner>/writ. The rocs image (ghcr.io/<owner>/rocs) is built by the rocs repository.
-# Runs on every push to main (tags: latest, the package.json version, sha-<commit>) and by hand on any branch (Actions > Images > Run workflow; tag: sha-<commit>).
+# Runs on every push to main (tags: latest, the package.json version, sha-<commit>), to a release branch x.y.z (tag: sha-<commit>, the candidate stage runs) and by hand on any branch (Actions > Images > Run workflow; tag: sha-<commit>).
 # One image for any host: addresses and everything else are set when the container runs (.env.template).
 name: Images
 on:
   push:
-    branches: [main]
+    branches: [main, "[0-9]*.[0-9]*.[0-9]*"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -74,6 +74,24 @@ export async function saveVersion(hp: Hocuspocus, doc: string, who: Actor, label
   } finally { await conn.disconnect(); }
 }
 export const versions = (doc: string) => store.versions(doc);
+
+// New comments and replies reach the inbox of everyone else on the paper. Editors write them straight into the Y.Doc, so the server
+// compares the annotation ids it knew with what is there after each change; `who` is the authenticated actor, never the note's own `creator`.
+const knownNotes = new Map<string, Set<string>>();
+export const primeNotes = (doc: string, ydoc: Y.Doc) => { knownNotes.set(doc, new Set(ydoc.getMap("annotations").keys())); };
+export const forgetNotes = (doc: string) => { knownNotes.delete(doc); };
+export function notifyNotes(doc: string, ydoc: Y.Doc, who: Actor, at = Date.now()) {
+  const known = knownNotes.get(doc);
+  if (!known) return primeNotes(doc, ydoc);
+  const map = ydoc.getMap("annotations") as Y.Map<{ motivation?: string; body?: { value?: unknown } }>;
+  for (const [id, a] of map.entries()) {
+    if (known.has(id)) continue;
+    known.add(id);
+    if (a?.motivation !== "commenting" && a?.motivation !== "replying") continue;
+    const text = typeof a.body?.value === "string" ? a.body.value.trim().slice(0, 500) : "";
+    for (const m of [store.owner(doc), ...store.members(doc).map((x) => x.id)]) if (m && m !== who.id) store.addNote(m, doc, a.motivation === "commenting" ? "comment" : "reply", who.actor, "", text, at);
+  }
+}
 export const versionState = (doc: string, id: number) => store.version(doc, id);
 
 /** Seed an empty paper with the starter template, its byline set to the creator. Returns whether it seeded. */

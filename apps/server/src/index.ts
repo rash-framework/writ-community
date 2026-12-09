@@ -6,7 +6,7 @@ import { Server } from "@hocuspocus/server";
 import { Database } from "@hocuspocus/extension-database";
 import { parseHTML } from "linkedom";
 import { setDOM, serializeRASH, displayName, outline, findSection, toHTML, ops, PAPER_ID } from "@writeditor/rash";
-import { loadState, storeState, logChange, history, diffStates, saveVersion, versions, versionState, seedIfEmpty, migrateHeader, scrub, agentName, edit, read, listPapers, adoptOrphans, claimPaper, createPaper, hasPaper, canAccess, canWrite, requireWrite, requireComment, addComment, suggestEdit, decideSuggestion, resolveComment, notesOf, deletePaper, addMember, notes, markNotesSeen, members, removeMember, setMeta, ownerOf, store, MAX_PAPERS, HttpError, type Actor } from "./papers.ts";
+import { loadState, storeState, logChange, primeNotes, notifyNotes, forgetNotes, history, diffStates, saveVersion, versions, versionState, seedIfEmpty, migrateHeader, scrub, agentName, edit, read, listPapers, adoptOrphans, claimPaper, createPaper, hasPaper, canAccess, canWrite, requireWrite, requireComment, addComment, suggestEdit, decideSuggestion, resolveComment, notesOf, deletePaper, addMember, notes, markNotesSeen, members, removeMember, setMeta, ownerOf, store, MAX_PAPERS, HttpError, type Actor } from "./papers.ts";
 import { newAgentKey, agentKeyOwner, newEditorKey, editorKeyOwner } from "./auth/keys.ts";
 import { login, logout, seedAdmin, sessionOf } from "./auth/login.ts";
 import { PROVIDERS, signIn, people, emailOf } from "./auth/identity.ts";
@@ -109,9 +109,9 @@ const server = new Server({
     let claim: { actor?: unknown; kind?: unknown; code?: unknown } | null = null;
     try { claim = JSON.parse(token); } catch { /* rejected below */ }
     const me = claim && typeof claim === "object" ? await whoIs(claim.code) : null;
-    if (!me) throw new Error("Sign in first");
+    if (!me) throw Object.assign(new Error("Sign in first"), { reason: "Sign in first" }); // reason: what the client is told (Hocuspocus sends error.reason)
     // Papers are made with POST /api/papers: an unknown id is never claimed, and "not yours" looks the same as "doesn't exist".
-    if (!hasPaper(documentName) || !canAccess(documentName, ownerOf(me.key))) throw new Error("No such paper");
+    if (!hasPaper(documentName) || !canAccess(documentName, ownerOf(me.key))) throw Object.assign(new Error("No such paper"), { reason: "No such paper" });
     // Humans are who their account says; only agents name themselves (they act on a person's behalf).
     const agent = claim!.kind === "agent";
     connectionConfig.readOnly = !canWrite(documentName, ownerOf(me.key)); // viewers and commenters can read and follow live, not edit
@@ -142,12 +142,16 @@ const server = new Server({
     try { document.transact(() => { fresh = seedIfEmpty(document, creator?.actor); migrateHeader(document); }, "seed"); scrub(document); } // scrub: papers stored before sanitizing existed are cleaned on load
     catch (e) { console.error(`seed/migrate failed for ${documentName}:`, e); } // a malformed paper must still load
     if (fresh && creator) logChange(documentName, creator, Y.encodeStateAsUpdate(document)); // the creator is its first author
+    primeNotes(documentName, document); // comments already there notify nobody
 
   },
+
+  async afterUnloadDocument({ documentName }) { forgetNotes(documentName); },
 
   async onChange({ documentName, update, context, document }) {
     const who: Actor = context?.actor ? context : { actor: "System", kind: "system" };
     logChange(documentName, who, update);
+    if (context?.actor) notifyNotes(documentName, document, who);
     document.broadcastStateless(JSON.stringify({ type: "change", actor: who.actor, kind: who.kind, at: Date.now() }));
     // A hostile client can write the Y.Doc directly; look at what arrived shortly after, not on every keystroke.
     if (context?.actor && !sanitizing.has(documentName)) sanitizing.set(documentName, setTimeout(() => { sanitizing.delete(documentName); scrub(document); }, 1000));

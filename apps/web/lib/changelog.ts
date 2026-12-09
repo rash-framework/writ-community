@@ -1,5 +1,14 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.10", notes: [
+    "Export as a PDF in the RASH style prints the page as it looks in Writ, with RASH's own CSS, instead of going through LaTeX. It downloads as a .pdf file; the other styles still give a .zip with the PDF and its LaTeX source.",
+    "Export and the Style picker offer only the styles rocs can compile to a PDF: a style whose LaTeX class is missing (Cambridge, for now) is hidden. A paper already in such a style keeps it in the picker.",
+    "New comments and replies reach the inbox of everyone else on the paper.",
+    "Opening a paper that does not exist or is not shared with you says so on your papers list; a session that ended asks you to sign in again, instead of reporting a wrong password.",
+    "Downloads are named after the paper's title.",
+    "Commenters can select text and comment on it again; editing an author or a figure while a co-author types above it changes the right one.",
+    "The server's database can be backed up while people write: a backup no longer makes an edit fail.",
+  ] },
   { version: "0.1.9", notes: [
     "The arXiv style is ready: export a paper as an arXiv PDF or LaTeX through rocs, laid out as PRIMEarxiv (paper styles 0.1.1), with numbered references, formula boxes that never float and e-mails on lines of at most 80 characters.",
     "The PDF and the LaTeX now match: on the 5 RASH papers, the LaTeX laid out as the browser's PDF has the same page count (3, 4, 4, 11, 17), every word on the same page and 96–100% of its line ends. The table is in the rocs README.",

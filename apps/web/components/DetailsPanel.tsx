@@ -83,8 +83,11 @@ function Authors({ view: v, canEdit }: { view: EditorView; canEdit: boolean }) {
 }
 
 function AuthorForm({ view, pos, node }: { view: EditorView; pos: number; node: PMNode }) {
-  const set = (key: string, value: string | boolean) => view.dispatch(view.state.tr.setNodeAttribute(pos, key, value));
-  const close = () => { view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos + 1)))); view.focus(); };
+  // The author where it is now, not at `pos`: a co-author's update can move it before this form re-renders, and a keystroke in that
+  // gap would land in whoever took its old place. The selection follows the author through remote changes.
+  const at = () => selectedAuthor(view.state)?.pos ?? pos;
+  const set = (key: string, value: string | boolean) => view.dispatch(view.state.tr.setNodeAttribute(at(), key, value));
+  const close = () => { view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at() + 1)))); view.focus(); };
   const own = String(node.attrs.affiliations).split("\n").map((a) => a.trim());
   const shared = byline(view.state.doc).affiliations.filter((a) => !own.includes(a));
   const field = "rounded-md border border-line bg-bg p-1.5 font-normal";
@@ -118,7 +121,7 @@ function AuthorForm({ view, pos, node }: { view: EditorView; pos: number; node: 
         </div>
       </details>
       <div className="flex justify-between">
-        <button type="button" onClick={() => { view.dispatch(view.state.tr.delete(pos, pos + 1)); view.focus(); }} className="rounded-md px-2 py-1 text-danger hover:bg-accent-soft">Remove</button>
+        <button type="button" onClick={() => { const p = at(); view.dispatch(view.state.tr.delete(p, p + 1)); view.focus(); }} className="rounded-md px-2 py-1 text-danger hover:bg-accent-soft">Remove</button>
         <button className="rounded-md bg-accent px-3 py-1 font-medium text-white hover:brightness-110">Done</button>
       </div>
     </form>

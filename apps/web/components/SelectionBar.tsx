@@ -22,7 +22,8 @@ export default function SelectionBar({ view, canComment, menuOpen, onComment }: 
       const ds = window.getSelection();
       if (!v || !sel || !ds?.rangeCount) return setAt(null);
       const { from, to, empty } = sel;
-      const ok = pillVisible({ comment: c, collapsed: empty, mouseDown: s.down, menuOpen: m, dismissed: s.dismissed === `${from}-${to}`, focused: v.hasFocus() });
+      const ok = pillVisible({ comment: c, collapsed: empty, mouseDown: s.down, menuOpen: m, dismissed: s.dismissed === `${from}-${to}`,
+        focused: v.hasFocus() || (!v.editable && v.dom.contains(ds.anchorNode)) }); // a read-only view (commenters) never takes focus: its selection is enough
       const r = ok && ds.getRangeAt(0).getBoundingClientRect();
       setAt(r && (r.width || r.height) ? popPlace(r, SIZE, { w: innerWidth, h: innerHeight }) : null);
     };

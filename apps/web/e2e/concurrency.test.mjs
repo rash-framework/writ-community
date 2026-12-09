@@ -1,6 +1,6 @@
 // Two real editors on one paper in headless Chromium: concurrent edits must only mark what the other person typed.
 import assert from "node:assert/strict";
-import { paper, drop, open, share, CODES } from "./setup.mjs";
+import { paper, drop, open, member, CODES } from "./setup.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const type = async (b, nth, text) => { // caret at the end of the nth body paragraph, then type
   await b.ev(`(() => { const p = document.querySelectorAll('.ProseMirror section p')[${nth}]; const r = document.createRange(); r.selectNodeContents(p); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); p.closest('.ProseMirror').focus(); })()`);
@@ -9,7 +9,7 @@ const type = async (b, nth, text) => { // caret at the end of the nth body parag
 const marked = (b) => b.ev(`[...document.querySelectorAll('.rv-ins')].map(e => e.textContent)`);
 const id = await paper(); let a, b;
 try {
-  (await open("Bob", "none").catch(() => null))?.close(); await share(id);
+  await member(id, "Bob", "editor");
   a = await open("Alice", id); b = await open("Bob", id);
 
   // 1. both type at the same moment, in different paragraphs

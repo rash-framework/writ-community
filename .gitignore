@@ -161,3 +161,6 @@ CLAUDE.local.md
 
 # compose: the styles checkout mounted into rocs (ROCS_STYLES_DIR)
 /styles/
+
+# browser test reports and screenshots (apps/web/e2e/run.sh)
+apps/web/e2e/output/
