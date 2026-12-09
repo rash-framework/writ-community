@@ -203,7 +203,7 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     let historyTimer: ReturnType<typeof setTimeout>;
     const provider = new HocuspocusProvider({
       url: COLLAB_URL, name: paper, document: ydoc, token: () => JSON.stringify({ actor: name, code: accessRef.current }), // read on every (re)connect
-      onAuthenticationFailed: () => window.location.assign("/?login=invalid#login"), // session ended or account removed
+      onAuthenticationFailed: ({ reason }) => window.location.assign(reason === "No such paper" ? "/?paper=missing" : "/?login=expired#login"), // not shared with you (or deleted), else the session ended or the account was removed
       onUnsyncedChanges: ({ number }) => setUnsynced(number),
       onStatus: ({ status }) => setStatus(status === "connected" ? "online" : status === "connecting" ? "connecting" : "offline"),
       onStateless: ({ payload }) => {
@@ -523,7 +523,8 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     if (act) { e.preventDefault(); e.stopPropagation(); act(); }
   };
   const download = (ext: string, body: string | Blob, type: string) => {
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type })), download: `${paper}.${ext}` });
+    const title = viewRef.current?.state.doc.child(0).textContent.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type })), download: `${title || paper}.${ext}` }); // the title, as people find files
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -755,11 +756,12 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
   ] : [];
 
   // Figure, table or listing holding the cursor: its properties float next to it instead of sitting in a far panel.
-  const fig = v && !author ? (() => {
-    const sel = v.state.selection, $f = sel.$from;
+  const figOf = (st: EditorState) => {
+    const sel = st.selection, $f = sel.$from;
     for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === "figure") return { node: $f.node(d), pos: $f.before(d) };
     return sel instanceof NodeSelection && sel.node.type.name === "figure" ? { node: sel.node, pos: sel.from } : null;
-  })() : null;
+  };
+  const fig = v && !author ? figOf(v.state) : null;
   const figAt = v && fig ? (() => {
     const el = v.nodeDOM(fig.pos) as HTMLElement | null;
     if (!el?.getBoundingClientRect || !mount.current?.offsetParent) return null;
@@ -890,16 +892,17 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
             })()}
             {v && fig && figAt && (() => {
               const kind = ({ table: "Table", code_block: "Listing" } as Record<string, string>)[fig.node.firstChild!.type.name] ?? "Figure", isImg = fig.node.firstChild!.type.name === "image";
-              const set = (pos: number, key: string, val: string | null) => v.dispatch(v.state.tr.setNodeAttribute(pos, key, val));
+              // the figure where it is now (`at`: 0 the figure, 1 its image): a co-author's edit above can move it before this re-renders
+              const set = (at: 0 | 1, key: string, val: string | null) => { const f = figOf(v.state); if (f) v.dispatch(v.state.tr.setNodeAttribute(f.pos + at, key, val)); };
               return (
                 <div role="group" aria-label={`${kind} properties`} style={figAt} className="no-print absolute z-20 flex w-[300px] items-center gap-2 rounded-xl border border-line bg-surface p-2 text-xs shadow-xl">
                   <span className="font-semibold">{kind}</span>
                   <label className="flex min-w-0 flex-1 items-center gap-1 text-muted">id
-                    <input value={fig.node.attrs.id ?? ""} placeholder="fig-name" onChange={(e) => set(fig.pos, "id", e.target.value.replace(/[^\w:.-]/g, "-") || null)}
+                    <input value={fig.node.attrs.id ?? ""} placeholder="fig-name" onChange={(e) => set(0, "id", e.target.value.replace(/[^\w:.-]/g, "-") || null)}
                       title="Cross-reference id: link to it from the text" className="h-7 min-w-0 flex-1 rounded border border-line bg-bg px-1.5 text-ink" />
                   </label>
                   {isImg && <label className="flex min-w-0 flex-1 items-center gap-1 text-muted">alt
-                    <input value={fig.node.firstChild!.attrs.alt} placeholder="describe" onChange={(e) => set(fig.pos + 1, "alt", e.target.value)}
+                    <input value={fig.node.firstChild!.attrs.alt} placeholder="describe" onChange={(e) => set(1, "alt", e.target.value)}
                       title="Alt text for screen readers" className="min-w-0 flex-1 rounded border border-line bg-bg px-1.5 py-1 text-ink" />
                   </label>}
                   <button type="button" onMouseDown={(e) => { e.preventDefault(); run(removeFloat); }} aria-label={`Remove ${kind.toLowerCase()}`} title={`Remove ${kind.toLowerCase()}`} className="grid size-7 shrink-0 place-items-center rounded text-danger hover:bg-accent-soft">🗑</button>

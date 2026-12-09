@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import { EditorState, TextSelection, type Command } from "prosemirror-state";
 import { setDOM, schema, parseRASH, serializeRASH, outline, byline, HEAD, headPos } from "@writeditor/rash";
 import { plain, markChanges, markHead, markupHtml, markRuns, versionDoc, remoteHighlights, markSynced, markRemoteEdit, agentReview, compareTo, getReview, rejectReview, acceptReview, diffSpans, type Span, diffReplace, addAuthor, addAbstract, selectedAuthor, insertTable, insertFigure, tables, removeFloat, removeSection, inBody, figureGuard, tableGuard, addAcknowledgements, addStatement, headerEnter, insertFootnote, insertListing, captionEnter, leaveSection, backspaceRemoves, clearCells, slash, slashKey, insertSection, blocks, toggleLink } from "./editor.ts";
-import { citeCounts, addReference, updateReference, removeReference, restyleCites, citeStyleOf, references } from "./references.ts";
+import { citeCounts, addReference, updateReference, removeReference, restyleCites, citeStyleOf, references, tidyReferences } from "./references.ts";
 import { toSection } from "./editor.ts";
 import { ySyncPluginKey } from "y-prosemirror";
 import * as Y from "yjs";
@@ -87,6 +87,11 @@ test("typing in the byline cannot put loose text among the authors", () => {
   const tr = state.tr.setSelection(TextSelection.create(state.doc, pos)).insertText("x");
   tr.doc.check();
   assert.equal(tr.doc.child(HEAD.authors).childCount, 1);
+});
+
+// Every new paper starts from the sample: if opening it had something to tidy, that rewrite would be the first person's edit in History.
+test("the sample paper is already tidy: opening it changes nothing", () => {
+  assert.equal(tidyReferences(fresh()), false);
 });
 
 test("a paper without an abstract can get exactly one, first, with the cursor in it", () => {
