@@ -1,5 +1,8 @@
 // Newest first. Add an entry before every `pnpm release`; CI fails a tag whose version has no entry here.
 export const CHANGELOG: { version: string; notes: string[] }[] = [
+  { version: "0.1.11", notes: [
+    "An open paper keeps saving when its owner shares it, changes a role or removes someone. Before, every tab on that paper looked online but stopped saving until it was reloaded. A tab whose account was removed, or whose password was changed, now goes to the sign-in page within seconds.",
+  ] },
   { version: "0.1.10", notes: [
     "Export as a PDF in the RASH style prints the page as it looks in Writ, with RASH's own CSS, instead of going through LaTeX. It downloads as a .pdf file; the other styles still give a .zip with the PDF and its LaTeX source.",
     "Export and the Style picker offer only the styles rocs can compile to a PDF: a style whose LaTeX class is missing (Cambridge, for now) is hidden. A paper already in such a style keeps it in the picker.",

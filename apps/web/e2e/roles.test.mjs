@@ -57,6 +57,12 @@ describe("the editor page for each role", () => {
     await caretIn(x, "Introduction"); await type(x, " EDITORWORD"); await sleep(2000);
     assert.ok((await stored(id)).includes("EDITORWORD")); log("  saved");
   });
+  run("an open tab keeps saving after the owner shares the paper", async (t, b) => { // sharing closes every socket on the paper; the tab must ask again
+    const x = await open("Alice", id); b.push(x);
+    await member(id, "Frank", "viewer"); await sleep(1500); log("  shared with Frank while Alice has it open");
+    await caretIn(x, "Introduction"); await type(x, " AFTERSHARE"); await sleep(2000);
+    assert.ok((await stored(id)).includes("AFTERSHARE")); log("  saved");
+  });
   for (const [role, who, banner] of [["commenter", "Carol", "Commenting"], ["viewer", "Dave", null]]) {
     run(`a ${role} cannot change the text`, async (t, b) => {
       const x = await open(who, id); b.push(x);
