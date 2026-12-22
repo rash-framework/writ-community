@@ -204,6 +204,9 @@ export default function Workspace({ paper, access: initialAccess, user }: { pape
     const provider = new HocuspocusProvider({
       url: COLLAB_URL, name: paper, document: ydoc, token: () => JSON.stringify({ actor: name, code: accessRef.current }), // read on every (re)connect
       onAuthenticationFailed: ({ reason }) => window.location.assign(reason === "No such paper" ? "/?paper=missing" : "/?login=expired#login"), // not shared with you (or deleted), else the session ended or the account was removed
+      // The server closed this paper but not the socket (sharing changed, session ended): the provider never asks again by itself, so the tab
+      // stopped saving while it looked online. Ask again: a member resyncs with their new role, a refused one goes to onAuthenticationFailed.
+      onClose: () => { if (provider.configuration.websocketProvider.status === "connected") void provider.sendToken(); },
       onUnsyncedChanges: ({ number }) => setUnsynced(number),
       onStatus: ({ status }) => setStatus(status === "connected" ? "online" : status === "connecting" ? "connecting" : "offline"),
       onStateless: ({ payload }) => {
